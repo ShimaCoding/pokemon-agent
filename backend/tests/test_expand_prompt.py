@@ -126,6 +126,25 @@ def test_expanded_text_wraps_the_prompt(sent):
     assert out.startswith("Using MCP prompt 'battle/team-preview':\n\ntexto de battle/team-preview")
 
 
+def test_a_team_of_six_is_not_cut(monkeypatch):
+    """The rendered team-preview of 6 runs past 3000 chars: all six must reach the model."""
+    team = ["gengar", "mewtwo", "dragonite", "lapras", "snorlax", "alakazam"]
+    member = "   Type(s): x\n   Stats: " + "HP: 100 / " * 6 + "\n   Lore: " + "lore " * 80 + "\n"
+    rendered = "Team Composition:\n" + "".join(f"{i}. {p}\n{member}" for i, p in enumerate(team, 1))
+    assert 3000 < len(rendered) < main.PROMPT_TEXT_MAX_CHARS
+    monkeypatch.setattr(mcp_gateway, "list_prompts", _server_prompts)
+    monkeypatch.setattr(mcp_gateway, "get_prompt_text", lambda name, args: rendered)
+    out = _expand(f"Usa el prompt battle/team-preview con team={','.join(team)}")
+    assert rendered in out
+
+
+def test_expanded_text_is_capped(monkeypatch):
+    monkeypatch.setattr(mcp_gateway, "list_prompts", _server_prompts)
+    monkeypatch.setattr(mcp_gateway, "get_prompt_text", lambda name, args: "x" * 50_000)
+    out = _expand("Usa el prompt battle/team-preview con team=gengar")
+    assert out.count("x") == main.PROMPT_TEXT_MAX_CHARS
+
+
 def _slash_menu_template(name: str, arguments: list[tuple[str, bool]], defaults: dict[str, str]) -> str:
     """``buildPromptTemplate`` of usePrompts.ts."""
     parts = [f"{a}={defaults.get(a, f'[{a}]')}" for a, _ in arguments if defaults.get(a) != ""]
