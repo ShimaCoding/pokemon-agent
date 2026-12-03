@@ -27,6 +27,9 @@ Thumbs.db
 # Docker
 *.log
 
+# Rust (agent-rs): build output. Cargo.lock is committed.
+agent-rs/target/
+
 # Persistent data (SQLite)
 data/
 # ...but the committed Pokémon index lives in backend/data/

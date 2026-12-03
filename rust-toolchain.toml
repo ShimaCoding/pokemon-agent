@@ -1,0 +1,7 @@
+# The Rust toolchain of agent-rs (the Rust engine, see agent-rs/). At the repository root
+# because rustup resolves it from the working directory, not from a manifest path. CI and
+# agent-rs/Dockerfile use the same version (backend/tests/test_deploy_config.py).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
