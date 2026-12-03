@@ -10,6 +10,7 @@ Routes:
   POST /api/feedback         — 👍/👎 on a reply → feedback in Datadog LLM Observability / Phoenix
   GET  /api/prompts|tools|resources — MCP server capabilities
   GET  /api/pokemon/index    — committed Pokémon index for the prompt forms (ETag, long cache)
+  GET  /api/box              — the trainer's box, read-only (id in the X-Trainer-Id header)
   GET  /                     — serves the frontend (StaticFiles mount)
 
 Security:
@@ -40,7 +41,7 @@ from typing import Any, Iterator, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import APIKeyHeader
@@ -300,7 +301,7 @@ async def get_resources(request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Prompt forms (#92) — reads that need no model: the Pokémon index
+# Prompt forms (#92) — reads that need no model: the Pokémon index and the box
 # ---------------------------------------------------------------------------
 
 # The index only changes with a deploy, and the ETag follows its content.
@@ -328,6 +329,25 @@ async def get_pokemon_index(request: Request):
     if _etag_matches(request.headers.get("If-None-Match"), etag):
         return Response(status_code=304, headers=headers)
     return Response(content=body, media_type="application/json", headers=headers)
+
+
+@app.get("/api/box")
+@limiter.limit("30/minute")
+async def get_box(request: Request, x_trainer_id: str | None = Header(None, alias="X-Trainer-Id")):
+    """The trainer's box for "Traer de la Caja de Bill": ``{count, capacity, pokemon: [{name, id, types}]}``.
+
+    The id travels in a header, never in the query string (uvicorn's access log prints the
+    URL). It is checked by hand so the 422 never repeats it (FastAPI's own 422 echoes the
+    input). An unknown id is an empty box: reading creates no row.
+    """
+    if not x_trainer_id or not TRAINER_ID_RE.fullmatch(x_trainer_id):
+        raise HTTPException(status_code=422, detail="X-Trainer-Id ausente o inválido")
+    content = await asyncio.to_thread(box.list_box, x_trainer_id)
+    pokemon = [{"name": p["name"], "id": p["id"], "types": p["types"]} for p in content["pokemon"]]
+    return JSONResponse(
+        content={"count": content["count"], "capacity": content["capacity"], "pokemon": pokemon},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 # ---------------------------------------------------------------------------
