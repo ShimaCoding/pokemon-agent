@@ -9,7 +9,9 @@ function send(query: string) {
 }
 
 export default function Composer() {
-  const { inFlight, rateLimitSeconds, canSend, submit, slashMenu, inputProps } = useMessageInput({ onSend: send })
+  const { inFlight, rateLimitSeconds, canSend, submit, slashMenu, slashOpen, toggleSlashMenu, inputProps } = useMessageInput({
+    onSend: send,
+  })
   const compact = useMediaQuery('(max-width: 640px)')
   // On touch screens focusing the field pops the keyboard over the answer.
   const touch = useMediaQuery('(pointer: coarse)')
@@ -40,6 +42,20 @@ export default function Composer() {
             aria-label="Conversación nueva"
           >
             ✚
+          </button>
+          <button
+            type="button"
+            className={styles.promptsButton}
+            // The menu closes on any mousedown outside it; this button toggles it instead.
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={toggleSlashMenu}
+            aria-expanded={slashOpen}
+            aria-haspopup="listbox"
+            title="Prompts guiados del servidor MCP"
+            aria-label="Prompts guiados"
+          >
+            <span aria-hidden="true">⚡</span>
+            {!compact && <span>Prompts</span>}
           </button>
           <textarea
             {...inputProps}

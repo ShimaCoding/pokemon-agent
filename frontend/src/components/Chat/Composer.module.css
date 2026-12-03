@@ -1,5 +1,7 @@
 .bottomBar {
   position: relative;
+  /* Above the sticky footer of an open prompt form, so the prompt menu covers it. */
+  z-index: 10;
   flex: none;
   background: var(--gbc-dark);
   border-top: 2px solid var(--gbc-border);
@@ -58,6 +60,20 @@
 .newButton:hover:not(:disabled) { color: var(--gbc-cream); border-color: var(--mcp-tool); background: var(--mcp-tool); }
 .newButton:disabled { opacity: 0.4; }
 
+.promptsButton {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 0 12px;
+  border: 2px solid var(--mcp-prompt);
+  color: #f3c1d3;
+  font-size: 12px;
+  transition: color 0.15s, background 0.15s;
+}
+.promptsButton:hover, .promptsButton[aria-expanded='true'] { background: var(--mcp-prompt); color: #fff; }
+
 .sendButton {
   font-size: 13px;
   background: var(--gbc-gold);
@@ -93,5 +109,6 @@
   .chatInput { font-size: 16px; line-height: 1.5; min-height: 44px; padding: 9px 10px; }
   .chatInput::placeholder { font-size: 12px; }
   .newButton { width: 44px; height: 44px; }
+  .promptsButton { width: 44px; height: 44px; padding: 0; justify-content: center; font-family: var(--font-read); font-size: 16px; }
   .sendButton { width: 44px; height: 44px; padding: 0; font-family: var(--font-read); font-size: 18px; }
 }
