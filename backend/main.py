@@ -552,6 +552,10 @@ _PROMPT_RE = re.compile(
 )
 
 
+# Cap on the expanded prompt text. The longest the MCP server renders is battle/team-preview
+# with 6 Pokémon at comprehensive depth (~3200 chars, 2026-12): the old 2000 cut the sixth.
+PROMPT_TEXT_MAX_CHARS = 6000
+
 # A pair starts at "<key>=" at the start or after spaces/commas; keys may hold digits (pokemon1).
 _PROMPT_ARG_RE = re.compile(r"(?:^|[\s,]+)([a-z_][a-z0-9_]*)\s*=", re.I)
 
@@ -591,7 +595,9 @@ async def _expand_prompt(query: str) -> str:
             logger.warning("Unknown MCP prompt %s", prompt_name)
             return query
         args = {k: v for k, v in args.items() if k in declared}
-        prompt_text = (await asyncio.to_thread(mcp_gateway.get_prompt_text, prompt_name, args))[:2000]
+        prompt_text = (await asyncio.to_thread(mcp_gateway.get_prompt_text, prompt_name, args))[
+            :PROMPT_TEXT_MAX_CHARS
+        ]
     except Exception as exc:
         logger.warning("Could not fetch prompt %s: %s", prompt_name, exc)
         return query
