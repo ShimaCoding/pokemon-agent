@@ -109,6 +109,74 @@ def test_run_works_without_a_trainer_id(client, captured_run):
     assert captured_run == [{"conversation_id": "conv-12345678", "trainer_id": None}]
 
 
+# --- GET /api/box (#93) ------------------------------------------------------------------
+
+
+def _entry(name, pokemon_id, types):
+    from backend import box
+
+    return box.Entry(name=name, pokemon_id=pokemon_id, types=types, base_stats={"hp": 1}, defense={"x2": ["rock"]})
+
+
+def test_box_lists_the_trainers_pokemon_without_stats(client):
+    from backend import box
+
+    # Current timestamps: the purge the client's lifespan starts would delete boxes dated 1970.
+    # Same second or not, the box keeps insertion order (ORDER BY added_at, rowid).
+    box.store(TRAINER, [_entry("pikachu", 25, ["electric"])])
+    box.store(TRAINER, [_entry("raichu-alola", 10100, ["electric", "psychic"])])
+    box.store("b" * 36, [_entry("mew", 151, ["psychic"])])
+
+    res = client.get("/api/box", headers={"X-Trainer-Id": TRAINER})
+    assert res.status_code == 200
+    assert res.headers["cache-control"] == "no-store"
+    assert res.json() == {
+        "count": 2,
+        "capacity": box.MAX_POKEMON,
+        "pokemon": [
+            {"name": "pikachu", "id": 25, "types": ["electric"]},
+            {"name": "raichu-alola", "id": 10100, "types": ["electric", "psychic"]},
+        ],
+    }
+
+
+def test_an_unknown_trainer_gets_an_empty_box_and_no_row(client):
+    import sqlite3
+
+    from backend import box
+
+    res = client.get("/api/box", headers={"X-Trainer-Id": TRAINER})
+    assert res.status_code == 200
+    assert res.json() == {"count": 0, "capacity": box.MAX_POKEMON, "pokemon": []}
+    with sqlite3.connect(box.DB_PATH) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM box_trainers").fetchone()[0] == 0
+
+
+def test_box_requires_the_trainer_header(client):
+    # In the query string it does not count: the id must never reach a URL (access logs).
+    res = client.get(f"/api/box?trainer_id={TRAINER}")
+    assert res.status_code == 422
+    assert res.json() == {"detail": "X-Trainer-Id ausente o inválido"}
+
+
+@pytest.mark.parametrize(
+    "trainer_id",
+    [
+        "short-id",
+        "a" * 31,
+        "a" * 65,
+        TRAINER.upper(),
+        "../../../../../../../../../../../etc/passwd",
+        "0f8fad5b d9cb 469f a165 70867728950e",
+        "",
+    ],
+)
+def test_box_rejects_bad_trainer_ids_without_echoing_them(client, trainer_id):
+    res = client.get("/api/box", headers={"X-Trainer-Id": trainer_id})
+    assert res.status_code == 422
+    assert res.json() == {"detail": "X-Trainer-Id ausente o inválido"}
+
+
 def test_the_trainer_id_never_leaves_the_server(client, monkeypatch, tmp_path, caplog):
     """A whole turn through the real agents: no SSE frame, log record or query-log row carries the id."""
     import logging
@@ -135,10 +203,19 @@ def test_the_trainer_id_never_leaves_the_server(client, monkeypatch, tmp_path, c
     init = next(e for e in events if e["type"] == "agent_init")
     assert "bill" in init["tool_names"] and init["mcp_tools_count"] == len(init["tool_names"]) - 1
 
+    with caplog.at_level(logging.DEBUG):
+        # The prompt forms read the same box (#93): the id goes in, only the box comes out.
+        box_res = client.get("/api/box", headers={"X-Trainer-Id": TRAINER})
+        bad_res = client.get("/api/box", headers={"X-Trainer-Id": TRAINER.upper()})
+
     assert TRAINER not in res.text
     assert TRAINER not in caplog.text
+    assert TRAINER.upper() not in caplog.text
     assert all(TRAINER not in str(record.__dict__) for record in caplog.records)
     assert logged and TRAINER not in str(logged)
+    assert [p["name"] for p in box_res.json()["pokemon"]] == ["pikachu"]
+    assert TRAINER not in box_res.text
+    assert bad_res.status_code == 422 and TRAINER.upper() not in bad_res.text
 
 
 # --- Telemetry on setup failures ----------------------------------------------------
