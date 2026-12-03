@@ -91,8 +91,22 @@ export interface TextEvent {
   delta: string
 }
 
+/**
+ * Which implementation of the agent answers: Strands Python (the backend itself) or the
+ * Strands Rust sidecar. Events without `engine` are the Python engine's.
+ */
+export type Engine = 'python' | 'rust'
+
+/** One engine the caller may use (`GET /api/engines`), with the SDK versions it runs on. */
+export interface EngineInfo {
+  id: Engine
+  label: string
+  sdk: Record<string, string>
+}
+
 export interface DoneEvent {
   type: 'done'
+  engine?: Engine
   elapsed_ms: number
   models_tried: string[]
   total_tool_calls?: number
@@ -188,6 +202,8 @@ export interface AssistantMessage {
   error?: string
   /** The user's 👍/👎, persisted with the message. */
   feedback?: FeedbackValue
+  /** The engine that was asked; absent = Python (also every reply from before there were two). */
+  engine?: Engine
 }
 
 export type FeedbackValue = 'up' | 'down'

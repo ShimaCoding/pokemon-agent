@@ -1,0 +1,175 @@
+/* The arena: two replies to one question, side by side. Wider than the chat column, and the
+   composer follows (it reads the same variable). */
+.view {
+  --chat-width: min(1680px, 100%);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--gbc-cream);
+}
+
+/* ── Lane headers (tabs on a narrow screen) ───────────────────── */
+.headers {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: var(--chat-width);
+  margin: 0 auto;
+  padding: 0 20px;
+  gap: 24px;
+  background: var(--gbc-cream);
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  padding: 10px 0 8px;
+  border-bottom: 3px solid var(--lane-color);
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: left;
+  color: var(--gbc-dark);
+}
+.header[data-engine='python'] { --lane-color: var(--engine-python); }
+.header[data-engine='rust'] { --lane-color: var(--engine-rust); }
+
+.engineName { font-size: 13px; color: var(--lane-color); }
+.sdk { font-family: var(--font-mono); font-size: 11px; color: var(--gbc-mid); overflow-wrap: anywhere; }
+
+.status { margin-left: auto; font-size: 11px; color: var(--gbc-mid); white-space: nowrap; }
+.status[data-tone='live'] { color: var(--gbc-dark); }
+.status[data-tone='done'] { color: var(--mcp-resource); }
+.status[data-tone='error'] { color: var(--gbc-red); }
+.pulse { animation: blink 1s step-start infinite; }
+.first { color: var(--gbc-dark); }
+
+/* ── Turns ────────────────────────────────────────────────────── */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.column {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--chat-width);
+  margin: 0 auto;
+  padding: 20px 20px 32px;
+}
+
+.empty { display: flex; flex-direction: column; justify-content: center; }
+
+.turn { margin-bottom: 28px; }
+
+.userRow { display: flex; justify-content: center; margin: 4px 0 18px; animation: slideIn 0.15s ease-out; }
+
+.user {
+  max-width: min(100%, 720px);
+  padding: 10px 16px 12px;
+  background: #fff;
+  border: 3px solid var(--gbc-border);
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--gbc-light), 3px 3px 0 rgba(0, 0, 0, 0.15);
+}
+.userLabel { display: block; font-size: 10px; color: var(--gbc-mid); margin-bottom: 4px; }
+.userText { font-size: 13px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.lanes {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.lane { min-width: 0; padding-left: 12px; border-left: 3px solid var(--lane-color); }
+.lane[data-engine='python'] { --lane-color: var(--engine-python); }
+.lane[data-engine='rust'] { --lane-color: var(--engine-rust); }
+/* The reply draws its own dashed rule for the chat; here the scoreboard closes the turn. */
+.lane > article { margin-bottom: 0; padding-bottom: 8px; border-bottom: none; }
+
+/* ── Scoreboard ───────────────────────────────────────────────── */
+.scoreboard {
+  width: 100%;
+  max-width: 720px;
+  margin: 14px auto 0;
+  border-collapse: collapse;
+  border: 2px solid var(--gbc-border);
+  background: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.caption {
+  caption-side: top;
+  padding: 0 0 6px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--gbc-mid);
+  text-align: center;
+}
+.scoreboard th,
+.scoreboard td { padding: 5px 10px; border-top: 1px solid var(--gbc-light); text-align: right; }
+.scoreboard thead th { border-top: none; background: var(--gbc-dark); color: var(--gbc-cream); font-family: var(--font-pixel); font-size: 10px; font-weight: normal; }
+.scoreboard thead th[data-engine='python'] { box-shadow: inset 0 -3px 0 var(--engine-python); }
+.scoreboard thead th[data-engine='rust'] { box-shadow: inset 0 -3px 0 var(--engine-rust); }
+.scoreboard tbody th { text-align: left; font-family: var(--font-pixel); font-size: 10px; font-weight: normal; color: var(--gbc-mid); white-space: nowrap; }
+.scoreboard td { width: 38%; overflow-wrap: anywhere; }
+.scoreboard td[data-best='true'] { font-weight: 700; color: var(--gbc-dark); background: #eef3ea; }
+.bestMark { color: var(--mcp-resource); }
+
+/* ── Intro ────────────────────────────────────────────────────── */
+.intro {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 22px 24px;
+  background: #fff;
+  border: 3px solid var(--gbc-border);
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px var(--gbc-light), 4px 4px 0 rgba(0, 0, 0, 0.15);
+  font-family: var(--font-read);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.intro p + p { margin-top: 10px; }
+.introTitle { margin-bottom: 12px; font-family: var(--font-pixel); font-size: 15px; font-weight: normal; color: var(--gbc-dark); }
+.introNote { font-size: 12px; color: var(--gbc-mid); }
+
+/* ── One lane at a time ───────────────────────────────────────── */
+@media (max-width: 899px) {
+  .headers { gap: 0; padding: 0; }
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    min-height: 44px;
+    padding: 8px 12px 6px;
+    border-bottom-color: var(--gbc-light);
+    color: var(--gbc-mid);
+  }
+  .header[aria-selected='true'] { border-bottom-color: var(--lane-color); background: #fff; color: var(--gbc-dark); }
+  .sdk { display: none; }
+  .status { margin-left: 0; }
+
+  .column { padding: 16px 12px 24px; }
+  .lanes { display: block; }
+  /* Hidden, not removed: it keeps its width, so its widgets measure themselves right. */
+  .lane[data-hidden='true'] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .scoreboard { font-size: 11px; }
+  .scoreboard th,
+  .scoreboard td { padding: 5px 6px; }
+}

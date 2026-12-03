@@ -54,8 +54,8 @@ UNAVAILABLE = (
 BOX_ERROR = "La caja no respondió: la operación no se aplicó."
 # What ``bill`` answers on the Rust engine, which has no Bill yet (``backend/engines.py``).
 NOT_IN_ENGINE = (
-    "Caja no disponible en el motor Rust: todavía no tiene a Bill. No se guardó ni se sacó nada. "
-    "Informa al usuario que la caja solo funciona con el motor Python."
+    "Caja no disponible: esta conversación usa el motor Rust, que todavía no incluye la caja. "
+    "No se guardó ni se sacó nada. El usuario debe elegir el motor Python (selector de arriba) para usar su caja."
 )
 OCCUPANCY_LINE = "Ocupación de la caja: {count} de {capacity}."
 # What Dexter reads instead of a failure inside Bill (agent.ReplaceAgentError).
