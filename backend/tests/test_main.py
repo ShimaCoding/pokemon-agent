@@ -121,9 +121,11 @@ def _entry(name, pokemon_id, types):
 def test_box_lists_the_trainers_pokemon_without_stats(client):
     from backend import box
 
-    box.store(TRAINER, [_entry("pikachu", 25, ["electric"])], now=100)
-    box.store(TRAINER, [_entry("raichu-alola", 10100, ["electric", "psychic"])], now=200)
-    box.store("b" * 36, [_entry("mew", 151, ["psychic"])], now=100)
+    # Current timestamps: the purge the client's lifespan starts would delete boxes dated 1970.
+    # Same second or not, the box keeps insertion order (ORDER BY added_at, rowid).
+    box.store(TRAINER, [_entry("pikachu", 25, ["electric"])])
+    box.store(TRAINER, [_entry("raichu-alola", 10100, ["electric", "psychic"])])
+    box.store("b" * 36, [_entry("mew", 151, ["psychic"])])
 
     res = client.get("/api/box", headers={"X-Trainer-Id": TRAINER})
     assert res.status_code == 200
