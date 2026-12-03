@@ -6,6 +6,7 @@ export default function Header() {
   const hasMessages = useChat((s) => s.messages.length > 0)
   const inFlight = useChat((s) => s.inFlight)
   const newConversation = useChat((s) => s.newConversation)
+  const openPromptForm = useChat((s) => s.openPromptForm)
   const apiKey = useSettings((s) => s.apiKey)
   const setSettingsOpen = useSettings((s) => s.setSettingsOpen)
   const mcpTools = useSettings((s) => s.mcpTools)
@@ -13,9 +14,7 @@ export default function Header() {
   const prompts = useSettings((s) => s.prompts)
   const loaded = useSettings((s) => s.mcpLoaded)
 
-  const mcpPrompts = prompts
-    .filter((p) => p.isMcp)
-    .map((p) => ({ name: p.name, description: p.desc }))
+  const mcpPrompts = prompts.filter((p) => p.isMcp)
 
   return (
     <header className={styles.titlebar}>
@@ -69,7 +68,7 @@ export default function Header() {
         <div className={styles.mcpBadges}>
           <McpBadgeDropdown kind="tool" items={mcpTools} loading={!loaded} />
           <McpBadgeDropdown kind="resource" items={mcpResources} loading={!loaded} />
-          <McpBadgeDropdown kind="prompt" items={mcpPrompts} loading={!loaded} />
+          <McpBadgeDropdown kind="prompt" items={mcpPrompts} loading={!loaded} onSelectPrompt={(name) => openPromptForm(name)} />
         </div>
       </div>
     </header>

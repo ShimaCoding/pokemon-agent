@@ -133,11 +133,49 @@ export type TraceEvent = AgentInitEvent | LlmCallEvent | ModelAttemptEvent | Too
 export type MessagePart =
   | { kind: 'text'; text: string }
   | { kind: 'widget'; event: UiResourceEvent }
+  | FormPart
+
+/**
+ * What a prompt form holds: lists for `team`/`pokemon`/`types`/`multi` (a `pokemon` is a
+ * list of at most one, so every picker shares code), a string for the rest. A field the
+ * user never touched is absent and reads as its default (`compose.withDefaults`).
+ */
+export type FormValue = string | string[]
+export type FormValues = Record<string, FormValue>
+
+/**
+ * A prompt form drawn as part of a Dexter message (#95). Opened on the client from the
+ * welcome cards, the ⚡ button or the `/` menu, without a model call.
+ */
+export interface FormPart {
+  kind: 'form'
+  id: string
+  /** MCP prompt name, e.g. `battle/team-preview`. */
+  prompt: string
+  values: FormValues
+  /** Slugs each Pokémon field got at random (🎲 rerolls only those). */
+  rolled?: Record<string, string[]>
+  status: 'open' | 'sent' | 'cancelled'
+  source: 'menu' | 'agent'
+}
+
+/** A structured prompt as sent: what the user card shows and "Editar y reenviar" reopens. */
+export interface SentPrompt {
+  name: string
+  title: string
+  icon: string | null
+  arguments: Record<string, string>
+  values: FormValues
+  /** Every Pokémon slug of the form, for the card's sprites. */
+  pokemon: string[]
+}
 
 export interface UserMessage {
   id: string
   role: 'user'
   text: string
+  /** Present when the message came from a prompt form. */
+  prompt?: SentPrompt
 }
 
 export interface AssistantMessage {
@@ -203,18 +241,53 @@ export interface PromptArg {
   required?: boolean
 }
 
+export type PromptControl = 'team' | 'pokemon' | 'type' | 'types' | 'choice' | 'multi' | 'text'
+
+export interface PromptOption {
+  value: string
+  label: string
+}
+
+/** One argument of a prompt form, as `GET /api/prompts` describes it (backend/prompt_forms.py). */
+export interface PromptField {
+  name: string
+  label: string
+  /** An unknown control is drawn as `text`. */
+  control: PromptControl
+  required: boolean
+  options?: PromptOption[]
+  default?: string | string[]
+  max?: number
+  max_length?: number
+  help?: string
+}
+
+export interface PromptFormSchema {
+  title: string
+  description: string
+  group: string
+  icon: string | null
+  fields: PromptField[]
+}
+
 export interface McpPrompt {
   name: string
   description?: string
   arguments?: PromptArg[]
+  form?: PromptFormSchema
 }
 
 export interface SlashPrompt {
   group: string
   name: string
+  /** Spanish title from the form; the prompt name when there is no form. */
+  title: string
+  icon: string | null
   desc: string
-  template: string
+  /** Pasted into the box: only the fallback examples (no MCP prompt list) use it. */
+  template?: string
   isMcp?: boolean
+  form?: PromptFormSchema
 }
 
 export interface McpTool {

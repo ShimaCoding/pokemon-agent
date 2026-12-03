@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { normalize } from '../../lib/pokemonTypes'
 import { useSettings } from '../../store/useStore'
 import type { SlashPrompt } from '../../types'
 import styles from './SlashMenu.module.css'
@@ -7,7 +8,7 @@ interface Props {
   filter: string
   /** Open above the input (bottom bar) or below it (welcome dialog). */
   placement?: 'above' | 'below'
-  onSelect: (template: string) => void
+  onSelect: (prompt: SlashPrompt) => void
   onClose: () => void
 }
 
@@ -17,13 +18,9 @@ export default function SlashMenu({ filter, placement = 'above', onSelect, onClo
   const [selected, setSelected] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
 
-  const filtered: SlashPrompt[] = filter
-    ? prompts.filter(
-        (p) =>
-          p.name.toLowerCase().includes(filter) ||
-          p.desc.toLowerCase().includes(filter) ||
-          p.template.toLowerCase().includes(filter),
-      )
+  const needle = normalize(filter)
+  const filtered: SlashPrompt[] = needle
+    ? prompts.filter((p) => normalize([p.name, p.title, p.desc, p.template ?? ''].join(' ')).includes(needle))
     : prompts
 
   const onKeyDown = useCallback(
@@ -43,7 +40,7 @@ export default function SlashMenu({ filter, placement = 'above', onSelect, onClo
       } else if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault()
         const item = filtered[selected]
-        if (item) onSelect(item.template)
+        if (item) onSelect(item)
       }
     },
     [filtered, selected, onSelect, onClose],
@@ -74,13 +71,24 @@ export default function SlashMenu({ filter, placement = 'above', onSelect, onClo
             aria-selected={i === selected}
             className={`${styles.slashItem} ${i === selected ? styles.selected : ''}`}
             onMouseEnter={() => setSelected(i)}
-            onClick={() => onSelect(p.template)}
+            onClick={() => onSelect(p)}
           >
             <span className={styles.slashItemName}>
-              {p.name}
+              {p.icon && <span className={styles.icon} aria-hidden="true">{p.icon}</span>}
+              {p.title}
               {p.isMcp && <span className={styles.mcpBadge}>MCP</span>}
             </span>
             <span className={styles.slashItemDesc}>{p.desc}</span>
+            {p.form && p.form.fields.length > 0 && (
+              <span className={styles.args}>
+                {p.form.fields.map((f) => (
+                  <span key={f.name} className={f.required ? styles.argRequired : styles.arg}>
+                    {f.label}
+                    {f.required ? '*' : ''}
+                  </span>
+                ))}
+              </span>
+            )}
           </button>
         </div>
       ))}

@@ -1,0 +1,276 @@
+/* A prompt form inside a Dexter message (#95). Look from the mockup (diseno/prompts-interactivos). */
+
+.frame {
+  border: 2px solid var(--gbc-border);
+  background: var(--gbc-cream);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.25);
+  font-family: var(--font-read);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--gbc-dark);
+  /* Room above when scrolled into view on open. */
+  scroll-margin-top: 12px;
+}
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid #bbb;
+  background: #ddd;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #777;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 2px solid var(--gbc-border);
+}
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--mcp-prompt);
+  color: #fff;
+  font-size: 15px;
+}
+.headText { min-width: 0; }
+.title { font-family: var(--font-pixel); font-size: 14px; line-height: 1.5; }
+.description { font-size: 12px; color: var(--gbc-mid); }
+.close { margin-left: auto; flex: none; width: 32px; height: 32px; font-size: 22px; line-height: 1; font-family: var(--font-read); }
+.close:hover { color: var(--gbc-red); }
+
+.body { display: flex; flex-direction: column; gap: 18px; padding: 14px 16px 18px; }
+
+.fieldHead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.fieldLabel { font-family: var(--font-pixel); font-size: 12px; line-height: 1.6; }
+.required { font-size: 11px; color: var(--mcp-prompt); }
+.count { margin-left: auto; font-size: 12px; color: var(--gbc-mid); }
+.help { margin: -4px 0 8px; font-size: 12px; color: var(--gbc-mid); }
+
+/* ── choices ── */
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  padding: 6px 10px;
+  border: 2px solid var(--gbc-border);
+  background: #f4f4f4;
+  font-family: var(--font-read);
+  font-size: 13px;
+  line-height: 1.2;
+}
+.chip:hover { background: #fff; }
+.chip[aria-checked='true'], .chip[aria-pressed='true'] { background: var(--gbc-dark); color: var(--gbc-cream); }
+.chipSmall { padding: 4px 8px; font-size: 12px; }
+
+/* ── Pokémon picker ── */
+.slots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.slotsSingle { grid-template-columns: 1fr; max-width: 280px; }
+.slot {
+  position: relative;
+  min-height: 92px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px dashed #999;
+  background: #f1f1f1;
+  font-size: 12px;
+  color: var(--gbc-mid);
+  text-align: center;
+}
+.slotsSingle .slot { min-height: 64px; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 4px 30px 4px 10px; text-align: left; }
+.slotNext { border-color: var(--mcp-prompt); border-style: solid; color: var(--mcp-prompt); }
+.slotFilled { border-style: solid; border-color: var(--gbc-dark); background: #fff; color: var(--gbc-dark); }
+.slotRolled { background: repeating-linear-gradient(45deg, #fff 0 8px, #f6eef2 8px 16px); }
+.slotText { min-width: 0; }
+.slotName { font-size: 12px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.slotsSingle .slotName { font-size: 14px; }
+.remove, .reroll {
+  position: absolute;
+  top: 2px;
+  width: 22px;
+  height: 22px;
+  font-family: var(--font-read);
+  line-height: 1;
+}
+.remove { right: 2px; font-size: 16px; color: var(--gbc-mid); }
+.remove:hover { color: var(--gbc-red); }
+.reroll { left: 2px; font-size: 13px; opacity: 0.75; }
+.reroll:hover { opacity: 1; transform: rotate(25deg); }
+
+.badges { display: inline-flex; flex-wrap: wrap; justify-content: inherit; gap: 2px; }
+.slot .badges { justify-content: center; }
+.slotsSingle .slot .badges { justify-content: flex-start; }
+.typeBadge {
+  display: inline-block;
+  padding: 1px 5px;
+  background: var(--c);
+  color: #fff;
+  font-family: var(--font-read);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  line-height: 1.5;
+}
+
+.sprite { flex: none; image-rendering: pixelated; object-fit: contain; }
+.sprite_md { width: 48px; height: 48px; }
+.sprite_sm { width: 32px; height: 32px; }
+.sprite_xs { width: 26px; height: 26px; }
+.spriteFallback {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--gbc-dark);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), transparent 55%), var(--c);
+  color: #111;
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+.sprite_md.spriteFallback { width: 38px; height: 38px; margin: 5px; }
+.sprite_sm.spriteFallback { width: 26px; height: 26px; margin: 3px; font-size: 7px; }
+.sprite_xs.spriteFallback { width: 20px; height: 20px; margin: 3px; border-width: 1px; }
+.spriteDark { background-color: transparent; }
+
+.search { position: relative; margin-top: 8px; }
+.searchIcon { position: absolute; left: 11px; top: 10px; color: var(--gbc-mid); }
+.searchInput {
+  width: 100%;
+  padding: 10px 12px 10px 34px;
+  border: 2px solid var(--gbc-border);
+  background: #fff;
+  font-family: var(--font-read);
+  font-size: 14px;
+}
+.searchInput:focus { outline: 2px solid var(--mcp-prompt); outline-offset: 1px; }
+.results { border: 2px solid var(--gbc-border); border-top: 0; background: #fff; max-height: 260px; overflow-y: auto; }
+.result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 10px;
+  border-bottom: 1px solid #e3e3e3;
+  text-align: left;
+  font-family: var(--font-read);
+}
+.resultActive { background: #f3e3ea; }
+.result:disabled { opacity: 0.4; background: #fff; }
+.resultNum { width: 40px; flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--gbc-mid); }
+.resultName { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.resultAdd { flex: none; font-size: 11px; font-weight: 700; color: var(--mcp-prompt); }
+.resultNone { padding: 8px 10px; font-size: 12px; color: var(--gbc-mid); }
+
+.subrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 12px; color: var(--gbc-mid); }
+.coverage { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.randomButton {
+  padding: 5px 10px;
+  border: 2px solid var(--gbc-dark);
+  background: #fff;
+  font-family: var(--font-read);
+  font-size: 12px;
+  font-weight: 600;
+}
+.randomButton:hover { background: var(--gbc-dark); color: var(--gbc-cream); }
+.linkButton { font-family: var(--font-read); font-size: 12px; color: var(--mcp-tool); text-decoration: underline; }
+
+.vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: start; }
+.vs .slotsSingle { max-width: none; }
+.vsLabel { align-self: center; font-family: var(--font-pixel); font-size: 16px; color: var(--gbc-red); text-align: center; }
+
+/* ── types ── */
+.typeGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 8px; }
+.typeButton {
+  position: relative;
+  padding: 8px 4px;
+  border: 2px solid transparent;
+  background: var(--c);
+  color: #fff;
+  font-family: var(--font-read);
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  opacity: 0.55;
+}
+.typeButton:hover:not(:disabled) { opacity: 0.85; }
+.typeButton[aria-pressed='true'] { opacity: 1; border-color: var(--gbc-dark); box-shadow: inset 0 0 0 2px #fff; }
+.typeButton[aria-pressed='true']::after { content: '✓'; position: absolute; top: 0; right: 4px; font-size: 11px; }
+.typeButton:disabled { opacity: 0.2; }
+
+.textInput {
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid var(--gbc-border);
+  background: #fff;
+  font-family: var(--font-read);
+  font-size: 14px;
+}
+
+/* Focusing or tabbing to a control keeps it clear of the sticky footer. */
+.searchInput, .textInput, .chip, .typeButton, .randomButton, .linkButton { scroll-margin-bottom: 170px; }
+
+/* ── footer: sentence, MCP call, actions. Sticks to the bottom of the chat while the form is in view. ── */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 16px;
+  border-top: 2px solid var(--gbc-border);
+  background: #e0e0e0;
+  box-shadow: 0 -4px 10px rgba(0, 0, 0, 0.12);
+}
+.previewLabel { display: block; margin-bottom: 4px; font-family: var(--font-pixel); font-size: 10px; color: var(--gbc-mid); }
+.preview { padding: 8px 10px; border: 2px dashed var(--gbc-mid); background: #fff; font-size: 13px; overflow-wrap: anywhere; }
+.preview b { padding: 0 2px; background: rgba(192, 84, 122, 0.15); font-weight: 600; }
+.previewEmpty { color: #888; }
+.call {
+  padding: 8px 10px;
+  overflow: auto;
+  background: #111;
+  color: #ddd;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-right: auto; }
+.missing, .ready { font-size: 12px; }
+.missing { color: var(--gbc-red); }
+.ready { color: var(--mcp-resource); }
+.primaryButton, .ghostButton { padding: 11px 14px; border: 2px solid var(--gbc-dark); font-size: 12px; }
+.primaryButton { background: var(--gbc-dark); color: var(--gbc-cream); }
+.primaryButton:disabled { opacity: 0.35; }
+.ghostButton:hover { background: #fff; }
+
+.closed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; font-size: 13px; color: #555; }
+.ok { color: var(--mcp-resource); font-weight: 700; }
+
+@media (max-width: 640px) {
+  .head { padding: 10px 12px; }
+  .body { padding: 12px 12px 16px; }
+  .footer { padding: 8px 12px; }
+  .previewLabel { display: none; }
+  /* At most ~3 lines: the footer stays small while the fields scroll under it. */
+  .preview { max-height: 5.4em; overflow-y: auto; padding: 6px 8px; font-size: 12px; }
+  .actions { margin-top: 8px; gap: 6px; }
+  .primaryButton, .ghostButton { padding: 9px 12px; }
+  .slots { grid-template-columns: repeat(3, 1fr); }
+  .slotsSingle { grid-template-columns: 1fr; max-width: none; }
+  .typeGrid { grid-template-columns: repeat(3, 1fr); }
+  .vs { grid-template-columns: 1fr; gap: 6px; }
+  /* 16px keeps iOS from zooming into the field on focus. */
+  .searchInput, .textInput { font-size: 16px; }
+  .status { flex-direction: column; gap: 2px; }
+}

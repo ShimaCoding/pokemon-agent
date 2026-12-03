@@ -1,5 +1,7 @@
 .bottomBar {
   position: relative;
+  /* Above the sticky footer of an open prompt form, so the `/` menu covers it. */
+  z-index: 10;
   flex: none;
   background: var(--gbc-dark);
   border-top: 2px solid var(--gbc-border);

@@ -1,12 +1,10 @@
-"""The slash menu's "Usa el prompt X con a=b …" → MCP prompt arguments (#91).
+"""A typed "Usa el prompt X con a=b …" → MCP prompt arguments (#91).
 
 MCP is faked: ``list_prompts`` returns the six prompts and arguments the production
 server declares in ``prompts/list``, and ``get_prompt_text`` records what it was sent.
 """
 
 import asyncio
-import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -27,9 +25,6 @@ SERVER_PROMPTS = {
     "battle/matchup-analysis": [("pokemon1", True), ("pokemon2", True), ("scenario", False), ("environment", False)],
     "battle/team-preview": [("team", True), ("analysis_depth", False), ("focus_areas", False)],
 }
-
-USE_PROMPTS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "hooks" / "usePrompts.ts"
-
 
 def _server_prompts() -> list[dict]:
     return [
@@ -145,27 +140,41 @@ def test_expanded_text_is_capped(monkeypatch):
     assert out.count("x") == main.PROMPT_TEXT_MAX_CHARS
 
 
-def _slash_menu_template(name: str, arguments: list[tuple[str, bool]], defaults: dict[str, str]) -> str:
-    """``buildPromptTemplate`` of usePrompts.ts."""
-    parts = [f"{a}={defaults.get(a, f'[{a}]')}" for a, _ in arguments if defaults.get(a) != ""]
-    return f"Usa el prompt {name}" + (f" con {' '.join(parts)}" if parts else "")
+# A full "Usa el prompt X con a=b …" line per prompt, as typed by hand (the `/` menu used to
+# paste these with the same values; since #95 it opens a form and sends a structured prompt).
+TYPED_VALUES = {
+    "pokemon_name": "pikachu",
+    "pokemon1": "pikachu",
+    "pokemon2": "charizard",
+    "user_team": "pikachu,charizard,bulbasaur",
+    "opponent_team": "gengar,starmie,vaporeon",
+    "team": "gengar,mewtwo,dragonite",
+    "analysis_type": "general",
+    "user_level": "beginner",
+    "theme": "balanced",
+    "format": "casual",
+    "scenario": "learning",
+    "attacking_type": "fire",
+    "defending_types": "water",
+    "battle_format": "singles",
+    "strategy_focus": "balanced",
+    "analysis_depth": "standard",
+    "focus_areas": "offense",
+    "environment": "neutral",
+    "restrictions": "sin legendarios",
+}
 
 
-def _slash_menu_defaults() -> dict[str, str]:
-    source = USE_PROMPTS_TS.read_text()
-    block = source.split("PROMPT_ARG_DEFAULTS", 1)[1].split("}", 1)[0]
-    defaults = dict(re.findall(r"^\s*(\w+):\s*'([^']*)',?\s*$", block, re.M))
-    assert "user_team" in defaults and "restrictions" in defaults  # the parse found the block
-    return defaults
+def _typed_line(name: str, arguments: list[tuple[str, bool]]) -> str:
+    return f"Usa el prompt {name} con " + " ".join(f"{a}={TYPED_VALUES[a]}" for a, _ in arguments)
 
 
 @pytest.mark.parametrize("name", list(SERVER_PROMPTS))
-def test_slash_menu_templates_reach_the_server_complete(sent, name):
-    defaults = _slash_menu_defaults()
+def test_typed_prompt_lines_reach_the_server_complete(sent, name):
     arguments = SERVER_PROMPTS[name]
-    args = _args_sent(sent, _slash_menu_template(name, arguments, defaults))
+    args = _args_sent(sent, _typed_line(name, arguments))
     assert sent[0][0] == name
-    assert args == {a: defaults[a] for a, _ in arguments if defaults.get(a)}
+    assert args == {a: TYPED_VALUES[a] for a, _ in arguments}
 
 
 def test_text_that_is_not_a_prompt_is_left_alone(monkeypatch):
