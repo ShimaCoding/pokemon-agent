@@ -75,9 +75,6 @@ export function useMessageInput({ onSend, keepValueOnSend = false, slashPlacemen
   )
   const onSlashClose = useCallback(() => setSlashFilter(null), [])
 
-  /** The ⚡ button: opens the prompt menu (or closes it) without typing "/". */
-  const toggleSlashMenu = useCallback(() => setSlashFilter((f) => (f === null ? '' : null)), [])
-
   const slashMenu =
     slashFilter !== null ? (
       <SlashMenu
@@ -95,8 +92,6 @@ export function useMessageInput({ onSend, keepValueOnSend = false, slashPlacemen
     canSend,
     submit,
     slashMenu,
-    slashOpen: slashFilter !== null,
-    toggleSlashMenu,
     inputRef,
     inputProps: { ref: inputRef, value, onChange, onKeyDown, maxLength: MAX_LENGTH, rows: 1 },
   }
