@@ -123,6 +123,14 @@ browser ──SSE──► FastAPI (backend/main.py)
 
 ---
 
+## Dos motores: Python y Rust
+
+El mismo Dexter existe sobre dos SDK de Strands. El de Python corre dentro del backend y es el motor por defecto. El de Rust (`agent-rs/`, SDK oficial de Strands para Rust, developer preview) corre como sidecar detrás del backend: mismo prompt, mismos modelos, mismas herramientas MCP, mismo contrato SSE.
+
+Con ambos disponibles, el encabezado muestra **Python | Rust | VS**. VS envía la misma pregunta a los dos motores y muestra las dos respuestas lado a lado, con un marcador por turno (primer token, total, tokens, llamadas al modelo). En producción el motor Rust solo se abre con API key.
+
+El motor Rust es un primer paso: todavía no tiene a Bill (la caja), ni los guards internos, ni compactación de contexto. Para compararlos con los evals: `uv run python -m backend.evals.harness run --label rs --engine rust …` y luego `harness compare`.
+
 ## Cómo funciona el panel de trazas
 
 Cuando haces una pregunta, el agente puede invocar una o más herramientas contra el servidor MCP. Cada invocación se reenvía al servidor MCP en `mcpokedex.com/mcp`; los resultados se devuelven y se alimentan al siguiente turno del modelo.
