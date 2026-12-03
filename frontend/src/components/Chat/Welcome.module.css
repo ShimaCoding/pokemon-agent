@@ -88,36 +88,6 @@
 .optionTitle { font-size: 11px; color: var(--mcp-tool); }
 .optionPrompt { font-size: 12px; line-height: 1.7; color: var(--gbc-dark); }
 
-/* MCP prompt cards: each opens its form (#95). */
-.promptGroup { display: flex; flex-direction: column; gap: 8px; }
-.sectionLabel { font-family: var(--font-pixel); font-size: 11px; font-weight: normal; color: var(--gbc-mid); }
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  text-align: left;
-  background: var(--gbc-cream);
-  border: 2px solid var(--gbc-border);
-  transition: transform 0.1s, box-shadow 0.1s;
-}
-.card:hover, .card:focus-visible { transform: translate(-2px, -2px); box-shadow: 3px 3px 0 var(--gbc-dark); outline: none; }
-.cardTitle { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.6; color: var(--gbc-dark); }
-.cardIcon {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  background: var(--mcp-prompt);
-  color: #fff;
-  font-family: var(--font-read);
-  font-size: 12px;
-}
-.cardDesc { font-family: var(--font-read); font-size: 13px; line-height: 1.4; color: #444; }
-.cardName { margin-top: auto; font-family: var(--font-mono); font-size: 10px; color: var(--gbc-mid); }
-
 .hint { font-size: 11px; color: var(--gbc-mid); text-align: center; }
 
 @media (max-width: 640px) {
@@ -129,7 +99,4 @@
   .input::placeholder { font-size: 12px; }
   .menu { gap: 6px; }
   .option { padding: 8px 10px; }
-  .cards { grid-template-columns: 1fr 1fr; gap: 6px; }
-  .card { padding: 10px; }
-  .cardDesc, .cardName { display: none; }
 }
