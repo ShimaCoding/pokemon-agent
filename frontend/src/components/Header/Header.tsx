@@ -1,12 +1,28 @@
+import { useArena } from '../../store/useArena'
 import { useChat, useSettings } from '../../store/useStore'
+import EngineSwitch from './EngineSwitch'
 import McpBadgeDropdown from './McpBadgeDropdown'
 import styles from './Header.module.css'
 
 export default function Header() {
-  const hasMessages = useChat((s) => s.messages.length > 0)
-  const inFlight = useChat((s) => s.inFlight)
-  const newConversation = useChat((s) => s.newConversation)
-  const openPromptForm = useChat((s) => s.openPromptForm)
+  const arena = useSettings((s) => s.view === 'arena')
+  const setView = useSettings((s) => s.setView)
+  const chatHasMessages = useChat((s) => s.messages.length > 0)
+  const chatInFlight = useChat((s) => s.inFlight)
+  const newChat = useChat((s) => s.newConversation)
+  const arenaHasTurns = useArena((s) => s.turns.length > 0)
+  const arenaInFlight = useArena((s) => s.inFlight)
+  const resetArena = useArena((s) => s.reset)
+  // "Nueva" starts over whatever is on screen: the chat, or both lanes of the arena.
+  const hasMessages = arena ? arenaHasTurns : chatHasMessages
+  const inFlight = arena ? arenaInFlight : chatInFlight
+  const newConversation = arena ? resetArena : newChat
+  const openChatForm = useChat((s) => s.openPromptForm)
+  // Prompt forms live in the chat: choosing one from the arena goes back to it.
+  const openPromptForm = (name: string) => {
+    if (arena) setView('chat')
+    openChatForm(name)
+  }
   const apiKey = useSettings((s) => s.apiKey)
   const setSettingsOpen = useSettings((s) => s.setSettingsOpen)
   const mcpTools = useSettings((s) => s.mcpTools)
@@ -33,6 +49,7 @@ export default function Header() {
             <span className={styles.newIcon} aria-hidden="true">✚</span> Nueva
           </button>
         )}
+        <EngineSwitch />
         <div className={styles.githubLinks}>
           <img src="/github.svg" alt="GitHub" className={styles.githubIcon} />
           <a

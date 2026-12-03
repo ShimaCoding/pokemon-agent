@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge'
 import type { McpUiHostContext } from '@modelcontextprotocol/ext-apps/app-bridge'
 import { callServerTool, fetchUiResource } from '../../lib/api'
-import { sendChatMessage } from '../../hooks/useAgentStream'
+import { useChatActions } from '../Chat/chatActions'
 import type { UiResourceCsp, UiResourceEvent } from '../../types'
 import styles from './WidgetFrame.module.css'
 
@@ -58,6 +58,14 @@ export default function WidgetFrame({ event }: Props) {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [errorMsg, setErrorMsg] = useState('')
 
+  // Through a ref: the bridge below is built once per widget and must not be rebuilt
+  // (the iframe would reload) when the conversation around it re-renders.
+  const actions = useChatActions()
+  const actionsRef = useRef(actions)
+  useEffect(() => {
+    actionsRef.current = actions
+  }, [actions])
+
   useEffect(() => {
     const iframe = iframeRef.current
     if (!iframe?.contentWindow) return
@@ -105,7 +113,7 @@ export default function WidgetFrame({ event }: Props) {
         .join('\n')
         .trim()
       if (!text) return { isError: true }
-      void sendChatMessage(text)
+      actionsRef.current.sendMessage(text)
       return {}
     }
 

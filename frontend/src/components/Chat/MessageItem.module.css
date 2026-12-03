@@ -40,6 +40,15 @@
 
 .logo { width: 20px; height: 20px; image-rendering: pixelated; }
 
+/* Which engine answered, when it was not the default one. */
+.engineTag {
+  padding: 1px 6px;
+  border: 1px solid var(--engine-rust);
+  color: var(--engine-rust);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
 .content { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 /* Blinking ▼ at the end of the text that is still streaming, like in-game dialog. */

@@ -3,6 +3,7 @@
 # Each local workspace gets ports $CONDUCTOR_PORT..$CONDUCTOR_PORT+9:
 #   $CONDUCTOR_PORT     -> FastAPI backend
 #   $CONDUCTOR_PORT + 1 -> Vite dev server (proxies /api, /config, /health to the backend)
+#   $CONDUCTOR_PORT + 2 -> agent-rs, the Rust engine (only with the dev-rust script)
 
 [[preview_urls]]
 name = "Frontend (Vite)"
@@ -30,6 +31,14 @@ icon = "play"
 available_in = [ "local" ]
 command = 'npx -y concurrently -k -n api,web -c blue,magenta "MCP_SERVER_URL=${LOCAL_MCP_URL:?define LOCAL_MCP_URL} uv run uvicorn backend.main:app --reload --reload-dir backend --port $CONDUCTOR_PORT" "BACKEND_URL=http://localhost:$CONDUCTOR_PORT npm run dev --prefix frontend -- --port $((CONDUCTOR_PORT+1)) --strictPort"'
 icon = "plug"
+
+# dev plus the Rust engine (agent-rs), open to everyone: the header shows Python | Rust | VS.
+# Needs a Rust toolchain (rustup installs the one rust-toolchain.toml names); the first run
+# compiles for a few minutes. Kept apart from dev so a workspace without cargo still runs it.
+[scripts.run.dev-rust]
+available_in = [ "local" ]
+command = 'npx -y concurrently -k -n rs,api,web -c yellow,blue,magenta "AGENT_RS_PORT=$((CONDUCTOR_PORT+2)) ./agent-rs/dev.sh" "AGENT_RS_URL=http://127.0.0.1:$((CONDUCTOR_PORT+2)) RUST_ENGINE_ACCESS=public uv run uvicorn backend.main:app --reload --reload-dir backend --port $CONDUCTOR_PORT" "BACKEND_URL=http://localhost:$CONDUCTOR_PORT npm run dev --prefix frontend -- --port $((CONDUCTOR_PORT+1)) --strictPort"'
+icon = "play"
 
 [scripts.run.test]
 command = "uv run pytest"

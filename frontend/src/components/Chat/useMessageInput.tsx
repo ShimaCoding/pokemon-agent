@@ -10,14 +10,25 @@ interface Options {
   /** Keep the text after sending (the welcome box unmounts and flies away with it). */
   keepValueOnSend?: boolean
   slashPlacement?: 'above' | 'below'
+  /** A reply is streaming. Defaults to the chat's; the arena passes its own. */
+  busy?: boolean
+  /** The `/` prompt menu. Off where prompt forms cannot open (the arena). */
+  slash?: boolean
 }
 
 /**
  * Shared state for the chat inputs (bottom bar and welcome dialog): autosize,
  * Enter to send / Shift+Enter for a new line, and the `/` prompt menu.
  */
-export function useMessageInput({ onSend, keepValueOnSend = false, slashPlacement = 'above' }: Options) {
-  const inFlight = useChat((s) => s.inFlight)
+export function useMessageInput({
+  onSend,
+  keepValueOnSend = false,
+  slashPlacement = 'above',
+  busy,
+  slash = true,
+}: Options) {
+  const chatInFlight = useChat((s) => s.inFlight)
+  const inFlight = busy ?? chatInFlight
   const rateLimitSeconds = useChat((s) => s.rateLimitSeconds)
   const [value, setValue] = useState('')
   const [slashFilter, setSlashFilter] = useState<string | null>(null)
@@ -45,7 +56,7 @@ export function useMessageInput({ onSend, keepValueOnSend = false, slashPlacemen
   function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const v = e.target.value
     setValue(v)
-    setSlashFilter(v.startsWith('/') ? v.slice(1).toLowerCase() : null)
+    setSlashFilter(slash && v.startsWith('/') ? v.slice(1).toLowerCase() : null)
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {

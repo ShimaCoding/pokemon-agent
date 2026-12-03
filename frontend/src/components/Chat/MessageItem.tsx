@@ -2,10 +2,10 @@ import { lazy, memo, Suspense, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { sendFeedback } from '../../lib/api'
-import { useChat } from '../../store/useStore'
 import type { AssistantMessage, ChatMessage, FeedbackValue } from '../../types'
 import PromptForm from '../PromptForm/PromptForm'
 import ThinkingPanel from '../Thinking/ThinkingPanel'
+import { useChatActions } from './chatActions'
 import PromptCard from './PromptCard'
 import styles from './MessageItem.module.css'
 
@@ -19,7 +19,7 @@ const THUMBS: { value: FeedbackValue; glyph: string; label: string }[] = [
 
 /** 👍/👎 tied to the reply's Datadog trace; one vote per reply (the backend answers 409 after that). */
 function FeedbackButtons({ message, traceId, spanId }: { message: AssistantMessage; traceId: string; spanId: string }) {
-  const setFeedback = useChat((s) => s.setFeedback)
+  const { setFeedback } = useChatActions()
   const [failed, setFailed] = useState(false)
 
   const vote = async (value: FeedbackValue) => {
@@ -53,7 +53,8 @@ function FeedbackButtons({ message, traceId, spanId }: { message: AssistantMessa
   )
 }
 
-function AssistantReply({ message }: { message: AssistantMessage }) {
+/** One reply of Dexter. Also the arena's: each of its lanes is a reply to the same question. */
+export function AssistantReply({ message }: { message: AssistantMessage }) {
   const streaming = message.status === 'streaming'
   const lastIndex = message.parts.length - 1
 
@@ -62,6 +63,11 @@ function AssistantReply({ message }: { message: AssistantMessage }) {
       <header className={styles.speaker}>
         <img src="/favicon.svg" alt="" className={styles.logo} />
         DEXTER
+        {message.engine === 'rust' && (
+          <span className={styles.engineTag} title="Respondió el motor Rust (Strands Rust SDK)">
+            RUST
+          </span>
+        )}
       </header>
       <div className={styles.content}>
         <ThinkingPanel message={message} />

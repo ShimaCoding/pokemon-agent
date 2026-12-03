@@ -1,15 +1,16 @@
-import { authHeaders } from '../lib/api'
+import { runAgentStream } from '../lib/agentStream'
 import { trainerId } from '../lib/trainer'
 import { useChat } from '../store/useStore'
-import type { DoneEvent, SentPrompt, SseEvent } from '../types'
+import type { DoneEvent, SentPrompt } from '../types'
 
-const MAX_QUERY_LENGTH = 500
+export const MAX_QUERY_LENGTH = 500
 
 // Module-level guard: blocks a second run even before React re-renders with inFlight=true.
 let running = false
 let rateLimitTimer: ReturnType<typeof setInterval> | null = null
 
-function startRateLimitCountdown(seconds: number) {
+/** The backend's rate limit is per visitor, so the countdown blocks the chat and the arena alike. */
+export function startRateLimitCountdown(seconds: number) {
   const chat = useChat.getState()
   chat.setRateLimitSeconds(seconds)
   if (rateLimitTimer) clearInterval(rateLimitTimer)
@@ -24,27 +25,8 @@ function startRateLimitCountdown(seconds: number) {
   }, 1000)
 }
 
-/** Parse an SSE body (`data: <json>\n\n` frames) into events. */
-async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<SseEvent> {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    const frames = buffer.split('\n\n')
-    buffer = frames.pop() ?? ''
-    for (const frame of frames) {
-      const line = frame.trim()
-      if (!line.startsWith('data:')) continue
-      try {
-        yield JSON.parse(line.slice(5).trim()) as SseEvent
-      } catch {
-        /* skip malformed frame */
-      }
-    }
-  }
+export function rateLimitMessage(retryAfter: number): string {
+  return `Demasiadas consultas seguidas. Espera ${retryAfter} s y vuelve a intentarlo.`
 }
 
 interface SendOptions {
@@ -71,57 +53,36 @@ export async function sendChatMessage(rawQuery: string, { prompt, formId }: Send
   let done: DoneEvent | undefined
 
   try {
-    const res = await fetch('/api/agent/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({
-        query,
-        conversation_id: chat.conversationId,
-        trainer_id: trainerId(),
-        ...(prompt ? { prompt: { name: prompt.name, arguments: prompt.arguments } } : {}),
-      }),
-    })
-
-    if (res.status === 429) {
-      const retryAfter = Number(res.headers.get('Retry-After')) || 60
-      startRateLimitCountdown(retryAfter)
-      chat.failAssistant(id, `Demasiadas consultas seguidas. Espera ${retryAfter} s y vuelve a intentarlo.`)
-      return
-    }
-    if (!res.ok || !res.body) {
-      let detail = `HTTP ${res.status}`
-      try {
-        const body = (await res.json()) as { detail?: unknown }
-        if (typeof body.detail === 'string') detail = body.detail
-      } catch {
-        /* not JSON */
-      }
-      throw new Error(detail)
-    }
-
-    for await (const evt of readEvents(res.body)) {
-      const c = useChat.getState()
-      switch (evt.type) {
-        case 'text':
-          c.appendText(id, evt.delta)
-          break
-        case 'ui_resource':
-          c.addWidget(id, evt)
-          break
-        case 'agent_init':
-        case 'llm_call':
-        case 'model_attempt':
-        case 'tool_call':
-        case 'tool_result':
-          c.addTrace(id, evt)
-          break
-        case 'error':
-          c.failAssistant(id, evt.message ?? 'Error del agente.')
-          break
-        case 'done':
-          done = evt
-          break
-      }
+    const outcome = await runAgentStream(
+      { query, conversationId: chat.conversationId, trainerId: trainerId(), prompt, engine: chat.engine },
+      (evt) => {
+        const c = useChat.getState()
+        switch (evt.type) {
+          case 'text':
+            c.appendText(id, evt.delta)
+            break
+          case 'ui_resource':
+            c.addWidget(id, evt)
+            break
+          case 'agent_init':
+          case 'llm_call':
+          case 'model_attempt':
+          case 'tool_call':
+          case 'tool_result':
+            c.addTrace(id, evt)
+            break
+          case 'error':
+            c.failAssistant(id, evt.message ?? 'Error del agente.')
+            break
+          case 'done':
+            done = evt
+            break
+        }
+      },
+    )
+    if (outcome.kind === 'rate_limited') {
+      startRateLimitCountdown(outcome.retryAfter)
+      chat.failAssistant(id, rateLimitMessage(outcome.retryAfter))
     }
   } catch (err) {
     useChat.getState().failAssistant(id, err instanceof Error ? err.message : 'Error de red.')

@@ -101,8 +101,9 @@ export default function SettingsModal() {
           onKeyDown={(e) => e.key === 'Enter' && handleSave()}
         />
         <p className={styles.hint}>
-          Con una API key válida no hay límite de consultas y Dexter usa gpt-oss-120b. Se guarda en sessionStorage y
-          se borra al cerrar la pestaña.
+          Con una API key válida no hay límite de consultas y Dexter usa gpt-oss-120b. La clave del motor Rust
+          también va aquí: muestra el selector Python | Rust | VS. Se guarda en sessionStorage y se borra al cerrar
+          la pestaña.
         </p>
         <div className={styles.actions}>
           <button className={styles.secondary} onClick={handleClear}>

@@ -8,12 +8,33 @@ function send(query: string) {
   void sendChatMessage(query)
 }
 
-export default function Composer() {
-  const { inFlight, rateLimitSeconds, canSend, submit, slashMenu, inputProps } = useMessageInput({ onSend: send })
+/** The arena's bar: its own send and "new", its own busy state, and no `/` menu. */
+export interface ComposerTarget {
+  onSend: (query: string) => void
+  onNew: () => void
+  busy: boolean
+  placeholder: string
+  compactPlaceholder: string
+  label: string
+}
+
+/** The bottom input bar. Without `target` it writes to the chat. */
+export default function Composer({ target }: { target?: ComposerTarget }) {
+  const { inFlight, rateLimitSeconds, canSend, submit, slashMenu, inputProps } = useMessageInput(
+    target ? { onSend: target.onSend, busy: target.busy, slash: false } : { onSend: send },
+  )
   const compact = useMediaQuery('(max-width: 640px)')
   // On touch screens focusing the field pops the keyboard over the answer.
   const touch = useMediaQuery('(pointer: coarse)')
-  const newConversation = useChat((s) => s.newConversation)
+  const newChat = useChat((s) => s.newConversation)
+  const newConversation = target?.onNew ?? newChat
+  const placeholder = target
+    ? compact
+      ? target.compactPlaceholder
+      : target.placeholder
+    : compact
+      ? 'Pregunta o escribe /…'
+      : 'Pregunta sobre un Pokémon o escribe / para comandos…'
 
   return (
     <div className={styles.bottomBar}>
@@ -44,8 +65,8 @@ export default function Composer() {
           <textarea
             {...inputProps}
             className={styles.chatInput}
-            placeholder={compact ? 'Pregunta o escribe /…' : 'Pregunta sobre un Pokémon o escribe / para comandos…'}
-            aria-label="Mensaje para Dexter"
+            placeholder={placeholder}
+            aria-label={target?.label ?? 'Mensaje para Dexter'}
             autoFocus={!touch}
           />
           {inFlight && <span className={styles.thinking}>█ pensando…</span>}

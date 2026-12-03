@@ -58,6 +58,8 @@ _ADDED_COLUMNS = {
     "cached_tokens": "INTEGER DEFAULT 0",
     "llm_calls": "INTEGER DEFAULT 0",
     "ttft_ms": "INTEGER",
+    # Which engine answered (backend/engines.py); rows from before it are the Python engine's.
+    "engine": "TEXT DEFAULT 'python'",
 }
 
 
@@ -99,6 +101,7 @@ def log_query(
     tool_names: list[str],
     status: str,
     error_message: str | None = None,
+    engine: str = "python",
 ) -> None:
     try:
         with _connect() as conn:
@@ -108,8 +111,8 @@ def log_query(
                     (timestamp, query, provider, models_tried, elapsed_ms,
                      input_tokens, output_tokens, total_tokens,
                      cached_tokens, llm_calls, ttft_ms,
-                     tool_calls_count, tool_names, status, error_message)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     tool_calls_count, tool_names, status, error_message, engine)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     datetime.now(timezone.utc).isoformat(),
@@ -127,6 +130,7 @@ def log_query(
                     json.dumps(tool_names),
                     status,
                     error_message,
+                    engine,
                 ),
             )
             conn.commit()
