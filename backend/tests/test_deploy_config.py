@@ -1,4 +1,4 @@
-"""Build/deploy plumbing: the Datadog `env` and `version` tags (#21) and the CI workflow (#86)."""
+"""Build/deploy plumbing: the Datadog `env` and `version` tags (#21), the CI workflow (#86) and compression (#105)."""
 
 import re
 from pathlib import Path
@@ -19,6 +19,28 @@ def test_compose_pins_prod_env_and_never_a_static_version():
     service = yaml.safe_load(text)["services"]["pokemon-agent"]
     assert service["environment"]["DD_ENV"] == "${DD_ENV:-prod}"
     assert "DD_VERSION:" not in text and "DD_VERSION=" not in text
+
+
+def test_compose_compresses_in_traefik_but_never_the_sse_stream():
+    """Nothing else compresses in front of uvicorn (#105). Traefik's compress only excludes
+    application/grpc by default, so the SSE stream is excluded by hand: its events are
+    tiny (gzip makes each one bigger) and identity streams without relying on the
+    compressor flushing every event."""
+    yaml = pytest.importorskip("yaml")
+    labels = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]["pokemon-agent"]["labels"]
+    label = dict(item.split("=", 1) for item in labels)
+    assert label["traefik.http.middlewares.mcpokedex-compress.compress"] == "true"
+    excluded = label["traefik.http.middlewares.mcpokedex-compress.compress.excludedcontenttypes"]
+    assert "text/event-stream" in excluded.split(",")
+    # Only the HTTPS router serves content; the HTTP one only redirects.
+    assert label["traefik.http.routers.mcpokedex.middlewares"].split(",") == ["mcpokedex-compress"]
+    assert "mcpokedex-compress" not in label["traefik.http.routers.mcpokedex-http.middlewares"]
+
+
+def test_backend_does_not_compress_too():
+    """One compressor: GZipMiddleware in the app would compress before Traefik sees it."""
+    main = (ROOT / "backend" / "main.py").read_text()
+    assert "GZipMiddleware" not in main
 
 
 def test_dockerignore_reincludes_only_git_refs():
