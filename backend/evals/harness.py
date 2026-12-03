@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import json
 import math
 import os
@@ -90,6 +91,9 @@ BOX_CASES_FILE = Path(__file__).with_name("cases_box.json")
 BOX_ADVERSARIAL_CASES_FILE = Path(__file__).with_name("cases_box_adversarial.json")
 DEFAULT_OUT = Path(".context/evals")
 DEFAULT_URL = "http://127.0.0.1:8765"
+# Agent engines a run can ask for (RunRequest.engine); the Python one is the backend's default.
+ENGINES = ("python", "rust")
+DEFAULT_ENGINE = "python"
 
 # Pass-rate metrics → allowed drop in percentage points before it is a regression.
 # Deterministic expectations and tool use get no tolerance (#17's "no Pokédex answer
@@ -292,16 +296,24 @@ def run_turn(
     trainer_id: str | None = None,
     prompt: dict | None = None,
     retries: int = 2,
+    engine: str | None = None,
+    api_key: str | None = None,
 ) -> dict:
     """POST one query and collect its SSE stream. Retries a 429 after Retry-After.
 
     ``prompt`` is a structured MCP prompt (``{"name", "arguments"}``), sent as the form would.
+    ``engine`` picks the agent engine (``rust`` = the Strands Rust sidecar; absent = Python) and
+    ``api_key`` goes in ``X-API-Key`` (a backend that only opens the Rust engine with it).
     """
     body: dict[str, Any] = {"query": query, "conversation_id": conversation_id}
     if trainer_id is not None:
         body["trainer_id"] = trainer_id
     if prompt is not None:
         body["prompt"] = prompt
+    if engine and engine != DEFAULT_ENGINE:
+        body["engine"] = engine
+    # Only a keyed run passes headers: older clients (and their fakes) do not take them.
+    keyed = {"headers": {"X-API-Key": api_key}} if api_key else {}
     for attempt in range(retries + 1):
         events: list[dict] = []
         t0 = time.time()
@@ -311,6 +323,7 @@ def run_turn(
             f"{url}/api/agent/run",
             json=body,
             timeout=180,
+            **keyed,
         ) as res:
             if res.status_code == 429 and attempt < retries:
                 wait = float(res.headers.get("Retry-After", "60"))
@@ -854,9 +867,15 @@ def load_cases(path: Path, only: list[str] | None = None) -> list[dict]:
 def run(args: argparse.Namespace, *, send: Callable[..., dict] = run_turn, sleep: Callable[[float], None] = time.sleep) -> dict:
     cases = load_cases(Path(args.cases), args.only)
     submitter = _Submitter(args.label, args.judge_model) if args.submit else None
+    engine = getattr(args, "engine", None) or DEFAULT_ENGINE
+    api_key = getattr(args, "api_key", None)
+    live = send is run_turn
+    if live and (engine != DEFAULT_ENGINE or api_key):
+        send = functools.partial(run_turn, engine=engine, api_key=api_key)
     doc: dict[str, Any] = {
         "label": args.label,
         "url": args.url,
+        "engine": engine,
         "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "repeat": args.repeat,
         "pace_s": args.pace,
@@ -869,7 +888,7 @@ def run(args: argparse.Namespace, *, send: Callable[..., dict] = run_turn, sleep
     first = True
     try:
         with httpx.Client() as client:
-            if send is run_turn:
+            if live:
                 client.get(f"{args.url}/health", timeout=10).raise_for_status()
             for rep in range(1, args.repeat + 1):
                 for case in cases:
@@ -940,6 +959,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--only", nargs="*", help="subset of case ids")
     r.add_argument("--out", default=str(DEFAULT_OUT))
     r.add_argument("--cases", default=str(CASES_FILE))
+    r.add_argument("--engine", choices=ENGINES, default=DEFAULT_ENGINE, help="agent engine that answers (rust = the Strands Rust sidecar)")
+    r.add_argument("--api-key", default=os.environ.get("EVALS_API_KEY"), help="X-API-Key, for a backend that opens the Rust engine only with it")
     r.add_argument("--judge", action="store_true", help="grade replies with an LLM judge (Groq, costs tokens)")
     r.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
     r.add_argument("--submit", action="store_true", help="send judge results to Datadog (never the prod ml_app)")

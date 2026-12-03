@@ -37,7 +37,7 @@ import re
 import time
 from contextlib import asynccontextmanager, suppress
 from contextvars import ContextVar
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Literal, Optional
 
 import httpx
 from dotenv import load_dotenv
@@ -51,7 +51,7 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from backend import box, build_info, guards, mcp_gateway, pokemon_index, prompt_forms, telemetry, tool_cache, traces
+from backend import box, build_info, engines, guards, mcp_gateway, pokemon_index, prompt_forms, telemetry, tool_cache, traces
 from backend.database import get_queries, get_stats, init_db, log_query
 from backend.evals import checks
 from backend.feedback import registry as feedback_registry
@@ -236,6 +236,9 @@ class RunRequest(BaseModel):
     # A structured MCP prompt (#94): expanded instead of parsing "Usa el prompt X con …" from
     # ``query``. Checked against the server's list and ``prompt_forms`` (422 with the reason).
     prompt: PromptRequest | None = None
+    # Which implementation of the agent answers: the Strands Python one in this process, or
+    # the Strands Rust sidecar (``backend/engines.py``), when it is on and the caller may use it.
+    engine: Literal["python", "rust"] = "python"
 
 
 class CallToolRequest(BaseModel):
@@ -265,6 +268,17 @@ async def config():
 @app.get("/health")
 async def health():
     return {"status": "ok", "provider": PROVIDER_LABEL, "version": build_info.version()}
+
+
+@app.get("/api/engines")
+@limiter.limit("30/minute")
+async def list_engines(request: Request, api_key: str = Security(_api_key_header)):
+    """The agent engines this caller may use, with the Strands SDK each runs on.
+
+    ``python`` is always there. ``rust`` only when the sidecar is configured, answers its
+    health check and ``RUST_ENGINE_ACCESS`` lets this caller in; ``vs`` (both at once) follows it.
+    """
+    return await engines.available(_is_valid_api_key(api_key))
 
 
 @app.get("/api/prompts")
@@ -437,12 +451,19 @@ async def post_feedback(request: Request, body: FeedbackRequest):
 @limiter.limit("3/minute", exempt_when=_agent_run_exempt)
 async def run_agent(request: Request, body: RunRequest, api_key: str = Security(_api_key_header)):
     authenticated = _is_valid_api_key(api_key)
+    if body.engine == "rust":
+        engines.require_access(authenticated)
     prompt = await _validated_prompt(body.prompt) if body.prompt else None
+    if body.engine == "rust":
+        # No trainer_id: the box's only credential stays in this process (the sidecar has no Bill).
+        events = engines.rust_sse(body.query, body.conversation_id, authenticated=authenticated, prompt=prompt)
+    else:
+        events = _sse_generator(
+            body.query, body.conversation_id, authenticated=authenticated, trainer_id=body.trainer_id, prompt=prompt
+        )
     # Every yielded SSE frame must reach the client as its own chunk (test_streaming.py).
     return StreamingResponse(
-        _sse_generator(
-            body.query, body.conversation_id, authenticated=authenticated, trainer_id=body.trainer_id, prompt=prompt
-        ),
+        events,
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -522,33 +543,63 @@ class _ToolTrace:
         self._emit({**event, "agent": self._agent} if self._agent else event)
 
     def _on_call(self, event) -> None:
-        uid = event.tool_use.get("toolUseId", "")
-        name = event.tool_use.get("name", "unknown")
+        self.record_call(
+            event.tool_use.get("toolUseId", ""),
+            event.tool_use.get("name", "unknown"),
+            dict(event.tool_use.get("input") or {}),
+            agent_tool=getattr(getattr(event, "selected_tool", None), "tool_type", None) == "agent",
+        )
+
+    def record_call(self, uid: str, name: str, args: dict, *, agent_tool: bool = False) -> None:
+        """A tool call about to run → ``tool_call``. The hook calls it; so does the Rust engine's proxy."""
         index = next(self._indexes)
         self._index_by_id[uid] = index
         # An agent used as a tool (Agent.as_tool()) gets no tool span: its own agent span
         # (telemetry.SubAgentTrace) has the input, the output and the latency, and hangs
         # straight from this agent.
-        if getattr(getattr(event, "selected_tool", None), "tool_type", None) != "agent":
+        if not agent_tool:
             self._spans[uid] = telemetry.start_tool_span(name)
         self.names.append(name)
-        args = dict(event.tool_use.get("input") or {})
         logger.info("[TOOL] Llamando tool #%d: %s | args: %s", index, name, str(args)[:120])
         self._send({"type": "tool_call", "index": index, "tool_id": uid, "tool": name, "args": args})
 
     def _on_result(self, event) -> None:
         uid = event.tool_use.get("toolUseId", "")
-        name = event.tool_use.get("name", "unknown")
+        duration = getattr(event, "duration", None)
+        error = event.result.get("status") == "error"
+        uri = mcp_gateway.ui_resource_uri(getattr(event.selected_tool, "mcp_tool", None)) if self._widgets else None
+        self.record_result(
+            uid,
+            event.tool_use.get("name", "unknown"),
+            dict(event.tool_use.get("input") or {}),
+            text=_extract_result_text(event.result),
+            error=error,
+            cancelled=getattr(event, "cancel_message", None) is not None,
+            # Set by the tool cache middleware (backend/tool_cache.py) for cacheable tools.
+            cache=tool_cache.status(getattr(event, "invocation_state", None), uid),
+            duration_ms=round(duration * 1000, 2) if duration is not None else None,
+            resource_uri=uri,
+            call_tool_result=mcp_gateway.to_call_tool_result(event.result) if uri and not error else None,
+        )
+
+    def record_result(
+        self,
+        uid: str,
+        name: str,
+        args: dict,
+        *,
+        text: str,
+        error: bool,
+        cancelled: bool = False,
+        cache: str | None = None,
+        duration_ms: float | None = None,
+        resource_uri: str | None = None,
+        call_tool_result: dict | None = None,
+    ) -> None:
+        """A finished tool call → ``tool_result`` and, for a UI-bound tool, ``ui_resource``."""
         index = self._index_by_id.get(uid, -1)
-        text = _extract_result_text(event.result)
         logger.info("[TOOL] Resultado de %s: %.120s%s", name, text, "…" if len(text) > 120 else "")
         display = text
-        # Set by the tool cache middleware (backend/tool_cache.py) for cacheable tools.
-        cache = tool_cache.status(getattr(event, "invocation_state", None), uid)
-        duration = getattr(event, "duration", None)
-        duration_ms = round(duration * 1000, 2) if duration is not None else None
-        error = event.result.get("status") == "error"
-        cancelled = getattr(event, "cancel_message", None) is not None
         self._send({"type": "tool_result", "index": index, "tool_id": uid, "tool": name, "result": display,
                     "status": "error" if error else "success",
                     "cached": cache in ("hit", "stale"), "duration_ms": duration_ms,
@@ -558,33 +609,25 @@ class _ToolTrace:
         tags = {**({"cache": cache} if cache else {}), **({"cancelled": "true"} if cancelled else {})}
         telemetry.finish_tool_span(
             self._spans.pop(uid, None),
-            input_data=dict(event.tool_use.get("input") or {}),
+            input_data=dict(args),
             output_data=display,
             error=error and not cancelled,
             tags=tags or None,
         )
-        self.observations.append(
-            checks.ToolObservation(
-                name=name,
-                args=dict(event.tool_use.get("input") or {}),
-                text=text,
-                error=error,
-            )
-        )
+        self.observations.append(checks.ToolObservation(name=name, args=dict(args), text=text, error=error))
 
         if not self._widgets:
             return
-        uri = mcp_gateway.ui_resource_uri(getattr(event.selected_tool, "mcp_tool", None))
-        if uri and not error:
+        if resource_uri and not error:
             self._send(
                 {
                     "type": "ui_resource",
                     "index": index,
                     "tool_id": uid,
                     "tool": name,
-                    "resource_uri": uri,
-                    "tool_input": dict(event.tool_use.get("input") or {}),
-                    "tool_result": mcp_gateway.to_call_tool_result(event.result),
+                    "resource_uri": resource_uri,
+                    "tool_input": dict(args),
+                    "tool_result": call_tool_result,
                 }
             )
 
@@ -610,6 +653,33 @@ def _submit_rule_evals(ids: dict[str, str], query: str, reply: str, tool_trace: 
         telemetry.submit_evaluations(ids, results)
     except Exception as exc:  # noqa: BLE001
         logger.warning("[EVAL] Las evaluaciones fallaron: %s", exc)
+
+
+def _done_payload(
+    usage: dict,
+    *,
+    total_tool_calls: int,
+    elapsed_ms: int,
+    models_tried: list[str],
+    llm_calls: int,
+    ttft_ms: int | None,
+    guard: str | None,
+) -> dict:
+    """The ``done`` event of a run, from Strands' usage keys (both engines report them)."""
+    return {
+        "type": "done",
+        "total_tool_calls": total_tool_calls,
+        "elapsed_ms": elapsed_ms,
+        "models_tried": list(dict.fromkeys(models_tried)),
+        "input_tokens": usage.get("inputTokens", 0),
+        "output_tokens": usage.get("outputTokens", 0),
+        "total_tokens": usage.get("totalTokens", 0),
+        # Populated by Strands from usage.prompt_tokens_details.cached_tokens.
+        "cached_tokens": usage.get("cacheReadInputTokens", 0),
+        "llm_calls": llm_calls,
+        "ttft_ms": ttft_ms,
+        "guard": guard,
+    }
 
 
 def _run_usage(result: Any) -> dict:
@@ -806,20 +876,15 @@ async def _sse_generator(
     yield _sse(start)
 
     def done_event(usage: dict) -> dict:
-        return {
-            "type": "done",
-            "total_tool_calls": tool_trace.count,
-            "elapsed_ms": elapsed_ms(),
-            "models_tried": list(dict.fromkeys(models_tried)),
-            "input_tokens": usage.get("inputTokens", 0),
-            "output_tokens": usage.get("outputTokens", 0),
-            "total_tokens": usage.get("totalTokens", 0),
-            # Populated by Strands from usage.prompt_tokens_details.cached_tokens.
-            "cached_tokens": usage.get("cacheReadInputTokens", 0),
-            "llm_calls": llm_calls,
-            "ttft_ms": ttft_ms,
-            "guard": guard.reason if guard else None,
-        }
+        return _done_payload(
+            usage,
+            total_tool_calls=tool_trace.count,
+            elapsed_ms=elapsed_ms(),
+            models_tried=models_tried,
+            llm_calls=llm_calls,
+            ttft_ms=ttft_ms,
+            guard=guard.reason if guard else None,
+        )
 
     agent = None
     agent_span_opened = False
