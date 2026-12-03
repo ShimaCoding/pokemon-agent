@@ -278,7 +278,7 @@ async def list_engines(request: Request, api_key: str = Security(_api_key_header
     ``python`` is always there. ``rust`` only when the sidecar is configured, answers its
     health check and ``RUST_ENGINE_ACCESS`` lets this caller in; ``vs`` (both at once) follows it.
     """
-    return await engines.available(_is_valid_api_key(api_key))
+    return await engines.available(_is_valid_api_key(api_key) or engines.holds_engine_key(api_key))
 
 
 @app.get("/api/prompts")
@@ -452,7 +452,8 @@ async def post_feedback(request: Request, body: FeedbackRequest):
 async def run_agent(request: Request, body: RunRequest, api_key: str = Security(_api_key_header)):
     authenticated = _is_valid_api_key(api_key)
     if body.engine == "rust":
-        engines.require_access(authenticated)
+        # RUST_ENGINE_KEY opens the engine only: `authenticated` (rate limit, models) stays API_KEY's.
+        engines.require_access(authenticated or engines.holds_engine_key(api_key))
     prompt = await _validated_prompt(body.prompt) if body.prompt else None
     if body.engine == "rust":
         # No trainer_id: the box's only credential stays in this process (the sidecar has no Bill).

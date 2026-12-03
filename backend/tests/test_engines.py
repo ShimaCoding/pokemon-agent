@@ -193,6 +193,47 @@ def test_run_with_key_access_needs_the_api_key(client, monkeypatch):
     assert seen == [{"authenticated": True, "prompt": None}]
 
 
+def test_the_engine_key_opens_the_rust_engine_and_nothing_else(client, monkeypatch):
+    # API_KEY changes the public chat (the settings dialog opens for every visitor); this key does not.
+    monkeypatch.setenv("AGENT_RS_URL", "http://agent-rs:8787")
+    monkeypatch.setenv("RUST_ENGINE_ACCESS", "key")
+    monkeypatch.setenv("RUST_ENGINE_KEY", "rust-only-key")
+    seen = []
+
+    async def rust(query, conversation_id, **kwargs):
+        seen.append(kwargs)
+        yield "data: {}\n\n"
+
+    monkeypatch.setattr(engines, "rust_sse", rust)
+    monkeypatch.setattr(engines, "_sidecar_health", lambda: _health_ok())
+    assert _post(client, "rust", headers={"X-API-Key": "rust-only-key"}).status_code == 200
+    # Let in, but not "authenticated": that is what lifts the rate limit.
+    assert seen == [{"authenticated": False, "prompt": None}]
+    assert client.get("/api/engines", headers={"X-API-Key": "rust-only-key"}).json()["vs"] is True
+    assert client.get("/api/engines", headers={"X-API-Key": "rust-only-ke"}).json()["vs"] is False
+    assert main._is_valid_api_key("rust-only-key") is False
+    assert main._is_valid_admin_key("rust-only-key") is False
+    assert client.get("/config").json() == {"require_api_key": True}  # API_KEY's doing, in this fixture
+
+    # The limit still counts its runs: 3 per minute, and this was the first.
+    codes = [_post(client, "rust", headers={"X-API-Key": "rust-only-key"}).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+
+
+def test_an_unset_engine_key_matches_nothing(monkeypatch):
+    monkeypatch.delenv("RUST_ENGINE_KEY", raising=False)
+    assert engines.holds_engine_key("") is False
+    assert engines.holds_engine_key(None) is False
+    monkeypatch.setenv("RUST_ENGINE_KEY", "  ")
+    assert engines.holds_engine_key("  ") is False
+    monkeypatch.setenv("RUST_ENGINE_KEY", "clave-ñ")
+    assert engines.holds_engine_key("clave-ñ") is True
+
+
+async def _health_ok():
+    return {"status": "ok", "sdk": {}}
+
+
 def test_run_rejects_an_unknown_engine(client):
     assert _post(client, "go").status_code == 422
 

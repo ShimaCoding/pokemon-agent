@@ -127,7 +127,7 @@ browser ──SSE──► FastAPI (backend/main.py)
 
 El mismo Dexter existe sobre dos SDK de Strands. El de Python corre dentro del backend y es el motor por defecto. El de Rust (`agent-rs/`, SDK oficial de Strands para Rust, developer preview) corre como sidecar detrás del backend: mismo prompt, mismos modelos, mismas herramientas MCP, mismo contrato SSE.
 
-Con ambos disponibles, el encabezado muestra **Python | Rust | VS**. VS envía la misma pregunta a los dos motores y muestra las dos respuestas lado a lado, con un marcador por turno (primer token, total, tokens, llamadas al modelo). En producción el motor Rust solo se abre con API key.
+Con ambos disponibles, el encabezado muestra **Python | Rust | VS**. VS envía la misma pregunta a los dos motores y muestra las dos respuestas lado a lado, con un marcador por turno (primer token, total, tokens, llamadas al modelo). En producción el motor Rust solo se abre con su propia clave (`RUST_ENGINE_KEY`, que se escribe en ⚙ como API key).
 
 El motor Rust es un primer paso: todavía no tiene a Bill (la caja), ni los guards internos, ni compactación de contexto. Para compararlos con los evals: `uv run python -m backend.evals.harness run --label rs --engine rust …` y luego `harness compare`.
 

@@ -16,11 +16,15 @@ Never sent to the sidecar: ``trainer_id`` (it has no Bill; ``bill`` is a stub th
 
 Env: ``AGENT_RS_URL`` (unset = no Rust engine, the app behaves as before), ``AGENT_RS_TOKEN``
 (shared secret, header ``x-agent-rs-token``) and ``RUST_ENGINE_ACCESS`` = ``off`` | ``key``
-(default: only requests with a valid ``X-API-Key``) | ``public`` (everyone; read as ``key``
-when ``DD_ENV=prod``).
+(default: only requests whose ``X-API-Key`` opens it) | ``public`` (everyone; read as ``key``
+when ``DD_ENV=prod``). Two keys open it in ``key`` mode: ``API_KEY``, and ``RUST_ENGINE_KEY``,
+which opens nothing else. The second exists because setting ``API_KEY`` changes the public chat
+(``/config`` reports it and the settings dialog opens for every new visitor): with only
+``RUST_ENGINE_KEY`` set, the site stays as it is and whoever types that key gets the engine.
 """
 
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -77,16 +81,27 @@ def access_mode() -> str:
     return mode
 
 
-def allowed(authenticated: bool) -> bool:
+def holds_engine_key(api_key: str | None) -> bool:
+    """True when ``api_key`` is ``RUST_ENGINE_KEY``: it opens this engine and nothing else
+    (no rate-limit exemption, no admin). An unset key matches nothing."""
+    expected = os.environ.get("RUST_ENGINE_KEY", "").strip()
+    if not expected or not api_key:
+        return False
+    # As bytes: compare_digest refuses non-ASCII str, and a header can carry anything.
+    return hmac.compare_digest(api_key.encode(), expected.encode())
+
+
+def allowed(keyed: bool) -> bool:
+    """``keyed``: the caller sent a key that opens the engine (``API_KEY`` or ``RUST_ENGINE_KEY``)."""
     mode = access_mode()
-    return mode == "public" or (mode == "key" and authenticated)
+    return mode == "public" or (mode == "key" and keyed)
 
 
-def require_access(authenticated: bool) -> None:
+def require_access(keyed: bool) -> None:
     """503 when there is no Rust engine, 403 when this caller may not use it."""
     if access_mode() == "off":
         raise HTTPException(status_code=503, detail="El motor Rust no está disponible.")
-    if not allowed(authenticated):
+    if not allowed(keyed):
         raise HTTPException(status_code=403, detail="El motor Rust requiere una API key.")
 
 
@@ -138,10 +153,10 @@ def _reset_cache() -> None:
     _health = None
 
 
-async def available(authenticated: bool) -> dict[str, Any]:
+async def available(keyed: bool) -> dict[str, Any]:
     """``GET /api/engines``: the engines this caller may use and the SDK each runs on."""
     engines: list[dict[str, Any]] = [{"id": "python", "label": "Python", "sdk": _python_sdk()}]
-    if allowed(authenticated) and (health := await _sidecar_health()) is not None:
+    if allowed(keyed) and (health := await _sidecar_health()) is not None:
         engines.append({"id": ENGINE, "label": "Rust", "sdk": dict(health.get("sdk") or {})})
     return {"engines": engines, "vs": len(engines) > 1}
 
