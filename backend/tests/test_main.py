@@ -70,7 +70,7 @@ def captured_run(client, monkeypatch):
     """/api/agent/run without the agent: returns what reached _sse_generator."""
     seen: list[dict] = []
 
-    async def gen(query, conversation_id, *, authenticated, trainer_id=None):
+    async def gen(query, conversation_id, *, authenticated, trainer_id=None, prompt=None):
         seen.append({"conversation_id": conversation_id, "trainer_id": trainer_id})
         yield "data: {}\n\n"
 
@@ -670,7 +670,7 @@ def test_run_usage_falls_back_to_the_root_metrics():
 def quick_run(client, monkeypatch):
     """/api/agent/run without the agent: each call is one hit on the rate limit."""
 
-    async def gen(query, conversation_id, *, authenticated, trainer_id=None):
+    async def gen(query, conversation_id, *, authenticated, trainer_id=None, prompt=None):
         yield "data: {}\n\n"
 
     monkeypatch.setattr(main, "_sse_generator", gen)

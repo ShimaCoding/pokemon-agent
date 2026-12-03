@@ -1,0 +1,138 @@
+[
+  {
+    "name": "educational/pokemon-analysis",
+    "description": "Educational prompt for Pokemon analysis.\n\n    Args:\n        pokemon_name: Name of the Pokemon to analyze\n        analysis_type: Type of analysis (general, battle, competitive)\n        user_level: User experience level (beginner, intermediate, advanced)\n    ",
+    "arguments": [
+      {
+        "name": "pokemon_name",
+        "description": "",
+        "required": true
+      },
+      {
+        "name": "analysis_type",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "user_level",
+        "description": "",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "educational/team-building",
+    "description": "Educational prompt for team building guidance.\n\n    Args:\n        theme: Team theme (balanced, offensive, defensive, type-specific)\n        format: Battle format (casual, competitive, tournament)\n        restrictions: Optional comma-separated restrictions\n            (e.g. \"no legendaries, gen 1 only\")\n    ",
+    "arguments": [
+      {
+        "name": "theme",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "format",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "restrictions",
+        "description": "",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "educational/type-effectiveness",
+    "description": "Educational prompt for type effectiveness learning.\n\n    Args:\n        scenario: Learning scenario (learning, quiz, battle-analysis)\n        attacking_type: Specific attacking type to focus on\n        defending_types: Comma-separated defending types to analyze\n            (e.g. \"water,grass\")\n    ",
+    "arguments": [
+      {
+        "name": "scenario",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "attacking_type",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "defending_types",
+        "description": "",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "battle/strategy",
+    "description": "Battle strategy planning prompt.\n\n    Args:\n        user_team: Comma-separated Pokemon names in the user's team\n            (e.g. \"pikachu,charizard\"); up to 6, extras are ignored\n        opponent_team: Optional comma-separated opponent Pokemon names;\n            up to 6, extras are ignored\n        battle_format: singles, doubles, or multi\n        strategy_focus: offensive, defensive, balanced, or utility\n    ",
+    "arguments": [
+      {
+        "name": "user_team",
+        "description": "",
+        "required": true
+      },
+      {
+        "name": "opponent_team",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "battle_format",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "strategy_focus",
+        "description": "",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "battle/matchup-analysis",
+    "description": "Pokemon matchup analysis prompt.\n\n    Args:\n        pokemon1: First Pokemon name\n        pokemon2: Second Pokemon name\n        scenario: 1v1, team-context, or switch-prediction\n        environment: neutral, weather, terrain effects\n    ",
+    "arguments": [
+      {
+        "name": "pokemon1",
+        "description": "",
+        "required": true
+      },
+      {
+        "name": "pokemon2",
+        "description": "",
+        "required": true
+      },
+      {
+        "name": "scenario",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "environment",
+        "description": "",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "battle/team-preview",
+    "description": "Team preview analysis prompt.\n\n    Args:\n        team: Comma-separated Pokemon names to analyze\n            (e.g. \"gengar,mewtwo,dragonite\"); up to 6, extras are ignored\n        analysis_depth: quick, standard, or comprehensive\n        focus_areas: Optional comma-separated areas to focus on\n            (e.g. \"offense,synergy\")\n    ",
+    "arguments": [
+      {
+        "name": "team",
+        "description": "",
+        "required": true
+      },
+      {
+        "name": "analysis_depth",
+        "description": "",
+        "required": false
+      },
+      {
+        "name": "focus_areas",
+        "description": "",
+        "required": false
+      }
+    ]
+  }
+]

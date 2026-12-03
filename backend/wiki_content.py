@@ -321,7 +321,8 @@ EVENTS_CATALOG: dict = {
     "start": {
         "description_md": (
             "**start** — el servidor aceptó el request y eligió un proveedor LLM. "
-            "Todavía no se contactó ni al MCP ni al LLM."
+            "Todavía no se contactó ni al MCP ni al LLM. Si la consulta viene de un "
+            "formulario de prompt, trae `prompt_name` (el prompt MCP elegido)."
         ),
         "related_lesson_id": "reading_traces",
         "related_node_id": "fastapi",
