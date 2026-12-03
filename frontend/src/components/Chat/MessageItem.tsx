@@ -4,7 +4,9 @@ import remarkGfm from 'remark-gfm'
 import { sendFeedback } from '../../lib/api'
 import { useChat } from '../../store/useStore'
 import type { AssistantMessage, ChatMessage, FeedbackValue } from '../../types'
+import PromptForm from '../PromptForm/PromptForm'
 import ThinkingPanel from '../Thinking/ThinkingPanel'
+import PromptCard from './PromptCard'
 import styles from './MessageItem.module.css'
 
 // The MCP Apps host (AppBridge + zod) is the bulk of the bundle; load it with the first widget.
@@ -63,17 +65,24 @@ function AssistantReply({ message }: { message: AssistantMessage }) {
       </header>
       <div className={styles.content}>
         <ThinkingPanel message={message} />
-        {message.parts.map((part, i) =>
-          part.kind === 'widget' ? (
-            <Suspense key={part.event.tool_id} fallback={<div className={styles.widgetPlaceholder}>CARGANDO WIDGET...</div>}>
-              <WidgetFrame event={part.event} />
-            </Suspense>
-          ) : (
-            <div key={i} className={`md-content ${styles.text}`} data-caret={streaming && i === lastIndex}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{part.text}</ReactMarkdown>
-            </div>
-          ),
-        )}
+        {message.parts.map((part, i) => {
+          switch (part.kind) {
+            case 'widget':
+              return (
+                <Suspense key={part.event.tool_id} fallback={<div className={styles.widgetPlaceholder}>CARGANDO WIDGET...</div>}>
+                  <WidgetFrame event={part.event} />
+                </Suspense>
+              )
+            case 'form':
+              return <PromptForm key={part.id} part={part} />
+            case 'text':
+              return (
+                <div key={i} className={`md-content ${styles.text}`} data-caret={streaming && i === lastIndex}>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{part.text}</ReactMarkdown>
+                </div>
+              )
+          }
+        })}
         {message.status === 'error' && (
           <p className={styles.error} role="alert">
             ✗ {message.error ?? 'Algo salió mal.'}
@@ -89,6 +98,7 @@ function AssistantReply({ message }: { message: AssistantMessage }) {
 
 function MessageItem({ message }: { message: ChatMessage }) {
   if (message.role === 'user') {
+    if (message.prompt) return <PromptCard message={{ ...message, prompt: message.prompt }} />
     return (
       <div className={styles.userRow}>
         <div className={styles.user}>

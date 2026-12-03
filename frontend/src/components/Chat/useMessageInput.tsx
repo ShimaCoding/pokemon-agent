@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useChat } from '../../store/useStore'
+import type { SlashPrompt } from '../../types'
 import SlashMenu from './SlashMenu'
 
 const MAX_LENGTH = 500
@@ -56,11 +57,22 @@ export function useMessageInput({ onSend, keepValueOnSend = false, slashPlacemen
     }
   }
 
-  const onSlashSelect = useCallback((template: string) => {
-    setValue(template)
-    setSlashFilter(null)
-    inputRef.current?.focus()
-  }, [])
+  const openPromptForm = useChat((s) => s.openPromptForm)
+
+  // An MCP prompt opens its form as a Dexter message; the fallback examples are pasted.
+  const onSlashSelect = useCallback(
+    (prompt: SlashPrompt) => {
+      setSlashFilter(null)
+      if (prompt.form) {
+        setValue('')
+        openPromptForm(prompt.name)
+        return
+      }
+      setValue(prompt.template ?? `Usa el prompt ${prompt.name}`)
+      inputRef.current?.focus()
+    },
+    [openPromptForm],
+  )
   const onSlashClose = useCallback(() => setSlashFilter(null), [])
 
   const slashMenu =

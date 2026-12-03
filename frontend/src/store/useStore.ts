@@ -5,8 +5,11 @@ import type {
   ChatMessage,
   DoneEvent,
   FeedbackValue,
+  FormPart,
+  FormValues,
   McpResource,
   McpTool,
+  SentPrompt,
   SlashPrompt,
   TraceEvent,
   UiResourceEvent,
@@ -104,7 +107,19 @@ interface ChatState {
   /** Brings the cleared conversation back (its backend session is still there). */
   undoNewConversation: () => void
   dismissCleared: () => void
-  addUserMessage: (text: string) => void
+  addUserMessage: (text: string, prompt?: SentPrompt) => void
+  /**
+   * Opens a prompt form as a Dexter message (no model call). An open form elsewhere in
+   * the chat is cancelled first: only one is open at a time.
+   */
+  openPromptForm: (prompt: string, values?: FormValues, source?: FormPart['source']) => void
+  updateForm: (partId: string, fn: (part: FormPart) => FormPart) => void
+  setFormStatus: (partId: string, status: FormPart['status']) => void
+  /** "Volver a abrir": in place when it is the last message, else as a new form with its values. */
+  reopenForm: (partId: string) => void
+  /** The form just opened: it scrolls itself into view and focuses its first search. Never persisted. */
+  focusFormId: string | null
+  clearFocusForm: () => void
   /** Starts an assistant reply and returns its id. */
   startAssistant: () => string
   appendText: (id: string, delta: string) => void
@@ -115,6 +130,31 @@ interface ChatState {
   setFeedback: (id: string, value: FeedbackValue | undefined) => void
   setInFlight: (v: boolean) => void
   setRateLimitSeconds: (v: number | ((prev: number) => number)) => void
+}
+
+function mapForms(messages: ChatMessage[], fn: (part: FormPart) => FormPart): ChatMessage[] {
+  return messages.map((m) => {
+    if (m.role !== 'assistant' || !m.parts.some((p) => p.kind === 'form')) return m
+    return { ...m, parts: m.parts.map((p) => (p.kind === 'form' ? fn(p) : p)) }
+  })
+}
+
+function findForm(messages: ChatMessage[], partId: string): { part: FormPart; last: boolean } | null {
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i]
+    if (m.role !== 'assistant') continue
+    const part = m.parts.find((p): p is FormPart => p.kind === 'form' && p.id === partId)
+    if (part) return { part, last: i === messages.length - 1 }
+  }
+  return null
+}
+
+const cancelOpen = (part: FormPart): FormPart => (part.status === 'open' ? { ...part, status: 'cancelled' } : part)
+
+function formMessage(prompt: string, values: FormValues, source: FormPart['source'], rolled?: FormPart['rolled']) {
+  const part: FormPart = { kind: 'form', id: newId(), prompt, values, status: 'open', source, ...(rolled ? { rolled } : {}) }
+  const message: AssistantMessage = { id: newId(), role: 'assistant', parts: [part], traces: [], status: 'done' }
+  return { part, message }
 }
 
 function updateAssistant(
@@ -133,6 +173,7 @@ export const useChat = create<ChatState>()(
       inFlight: false,
       rateLimitSeconds: 0,
       cleared: null,
+      focusFormId: null,
 
       newConversation: () =>
         set((s) =>
@@ -155,8 +196,39 @@ export const useChat = create<ChatState>()(
 
       dismissCleared: () => set({ cleared: null }),
 
-      addUserMessage: (text) =>
-        set((s) => ({ cleared: null, messages: [...s.messages, { id: newId(), role: 'user', text }] })),
+      addUserMessage: (text, prompt) =>
+        set((s) => ({
+          cleared: null,
+          messages: [...s.messages, { id: newId(), role: 'user', text, ...(prompt ? { prompt } : {}) }],
+        })),
+
+      openPromptForm: (prompt, values = {}, source = 'menu') =>
+        set((s) => {
+          const { part, message } = formMessage(prompt, structuredClone(values), source)
+          return { cleared: null, messages: [...mapForms(s.messages, cancelOpen), message], focusFormId: part.id }
+        }),
+
+      updateForm: (partId, fn) =>
+        set((s) => ({ messages: mapForms(s.messages, (p) => (p.id === partId ? fn(p) : p)) })),
+
+      setFormStatus: (partId, status) =>
+        set((s) => ({ messages: mapForms(s.messages, (p) => (p.id === partId ? { ...p, status } : p)) })),
+
+      reopenForm: (partId) =>
+        set((s) => {
+          const found = findForm(s.messages, partId)
+          if (!found) return {}
+          if (found.last) {
+            return {
+              messages: mapForms(s.messages, (p) => (p.id === partId ? { ...p, status: 'open' } : cancelOpen(p))),
+              focusFormId: partId,
+            }
+          }
+          const { part, message } = formMessage(found.part.prompt, found.part.values, found.part.source, found.part.rolled)
+          return { messages: [...mapForms(s.messages, cancelOpen), message], focusFormId: part.id }
+        }),
+
+      clearFocusForm: () => set({ focusFormId: null }),
 
       startAssistant: () => {
         const id = newId()
