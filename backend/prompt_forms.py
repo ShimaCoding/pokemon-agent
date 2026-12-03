@@ -15,7 +15,9 @@ Enum values and defaults come from the server's prompt docstrings
 (``mcp-pokemon-server`` ``src/server/mcp_server.py``); titles and labels from the mockup
 (``diseno/prompts-interactivos``). A prompt or argument the schema does not know is
 drawn as ``text``, so a new server prompt is usable without touching this file.
-Imports nothing from ``main`` or ``agent``.
+
+``validate`` checks a structured prompt from ``/api/agent/run`` against the server's
+list and this schema. Imports nothing from ``main`` or ``agent``.
 """
 
 from dataclasses import dataclass
@@ -44,12 +46,17 @@ TYPES: dict[str, str] = {
 }
 TYPE_OPTIONS: tuple[tuple[str, str], ...] = tuple(TYPES.items())
 
+LIST_CONTROLS = frozenset({"team", "types", "multi"})
 ENUM_CONTROLS = frozenset({"choice", "multi", "type", "types"})
 
 # The server keeps the first 6 of a team (PROMPT_TEAM_MAX).
 TEAM_MAX = 6
+# Longest PokeAPI slug is under 30 characters; this only stops garbage.
+POKEMON_MAX_CHARS = 40
 # A ``text`` argument the schema does not size.
 TEXT_MAX_CHARS = 200
+# All the values of one prompt together: two full teams and the enums fit with room.
+ARGUMENTS_MAX_CHARS = 600
 
 OTHER_GROUP = "Otros"
 
@@ -279,3 +286,71 @@ def with_forms(prompts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """``list_prompts`` with each prompt's ``form`` added (the existing keys stay as they are)."""
     return [{**p, "form": form_for(p)} for p in prompts]
 
+
+# ---------------------------------------------------------------------------
+# Validation of a structured prompt (/api/agent/run)
+# ---------------------------------------------------------------------------
+
+
+class InvalidPrompt(ValueError):
+    """A structured prompt the server or the schema rejects; the message is the 422's reason."""
+
+
+def _items(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def validate(name: str, arguments: dict[str, str], server_prompts: list[dict[str, Any]]) -> dict[str, str]:
+    """The arguments of a structured prompt, normalized; raises ``InvalidPrompt`` with the reason.
+
+    Values are stripped and an empty one counts as absent. Lists (``team``, ``types``,
+    ``multi``) lose the spaces around their commas and their empty items
+    (``"gengar, mewtwo ,"`` → ``"gengar,mewtwo"``), and enum values are lowercased.
+    """
+    prompt = next((p for p in server_prompts if p["name"] == name), None)
+    if prompt is None:
+        raise InvalidPrompt(f"Prompt desconocido: {name}")
+    declared = [a["name"] for a in prompt["arguments"]]
+    undeclared = sorted(set(arguments) - set(declared))
+    if undeclared:
+        raise InvalidPrompt(f"Argumento no declarado en {name}: {', '.join(undeclared)}")
+
+    values: dict[str, str] = {}
+    for arg in declared:
+        raw = (arguments.get(arg) or "").strip()
+        field = _field(name, arg)
+        if field.control in LIST_CONTROLS:
+            items = _items(raw)
+            if field.control in ENUM_CONTROLS:
+                items = [i.lower() for i in items]
+            raw = ",".join(items)
+        elif field.control in ENUM_CONTROLS:
+            raw = raw.lower()
+        if raw:
+            values[arg] = raw
+
+    missing = [a["name"] for a in prompt["arguments"] if a.get("required") and a["name"] not in values]
+    if missing:
+        raise InvalidPrompt(f"Falta el argumento requerido: {', '.join(missing)}")
+
+    for arg, value in values.items():
+        field = _field(name, arg)
+        items = value.split(",") if field.control in LIST_CONTROLS else [value]
+        if field.control in ENUM_CONTROLS:
+            valid = {v for v, _ in field.choices()}
+            wrong = [i for i in items if i not in valid]
+            if wrong:
+                raise InvalidPrompt(
+                    f"Valor no válido para {arg}: {', '.join(wrong)} (opciones: {', '.join(v for v, _ in field.choices())})"
+                )
+        if field.max is not None and len(items) > field.max:
+            raise InvalidPrompt(f"Demasiados elementos en {arg}: {len(items)} (máximo {field.max})")
+        if field.control in ("team", "pokemon") and any(len(i) > POKEMON_MAX_CHARS for i in items):
+            raise InvalidPrompt(f"Nombre de Pokémon demasiado largo en {arg} (máximo {POKEMON_MAX_CHARS} caracteres)")
+        if field.control == "text" and len(value) > (field.max_length or TEXT_MAX_CHARS):
+            raise InvalidPrompt(f"{arg} supera {field.max_length or TEXT_MAX_CHARS} caracteres")
+
+    total = sum(len(v) for v in values.values())
+    if total > ARGUMENTS_MAX_CHARS:
+        raise InvalidPrompt(f"Los argumentos suman {total} caracteres (máximo {ARGUMENTS_MAX_CHARS})")
+    return values

@@ -798,6 +798,24 @@ def test_run_turn_posts_the_trainer_id_only_when_given():
         {"query": "hola", "conversation_id": "conv-1"},
         {"query": "hola", "conversation_id": "conv-1", "trainer_id": "t" * 36},
     ]
+    bodies.clear()
+    prompt = {"name": "battle/team-preview", "arguments": {"team": "gengar,lapras"}}
+    harness.run_turn(Client(), "http://b", "conv-1", "Analiza mi equipo", prompt=prompt)
+    assert bodies == [{"query": "Analiza mi equipo", "conversation_id": "conv-1", "prompt": prompt}]
+
+
+def test_play_turn_passes_a_structured_prompt_only_when_the_case_has_one():
+    sent = []
+
+    def send(client, url, conversation_id, query, *, trainer_id=None, **kwargs):
+        sent.append(kwargs)
+        return {"query": query, "status": "done", "reply": "", "tools": []}
+
+    prompt = {"name": "battle/team-preview", "arguments": {"team": "gengar,lapras"}}
+    sessions = harness.Sessions(_counter_ids())
+    harness.play_turn(send, None, "http://b", sessions, {"q": "Analiza mi equipo", "prompt": prompt})
+    harness.play_turn(send, None, "http://b", sessions, {"q": "hola"})
+    assert sent == [{"prompt": prompt}, {}]
 
 
 def test_evidence_is_kept_per_session():

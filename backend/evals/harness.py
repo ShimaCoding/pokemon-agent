@@ -284,12 +284,24 @@ class Sessions:
 
 
 def run_turn(
-    client: httpx.Client, url: str, conversation_id: str, query: str, *, trainer_id: str | None = None, retries: int = 2
+    client: httpx.Client,
+    url: str,
+    conversation_id: str,
+    query: str,
+    *,
+    trainer_id: str | None = None,
+    prompt: dict | None = None,
+    retries: int = 2,
 ) -> dict:
-    """POST one query and collect its SSE stream. Retries a 429 after Retry-After."""
-    body = {"query": query, "conversation_id": conversation_id}
+    """POST one query and collect its SSE stream. Retries a 429 after Retry-After.
+
+    ``prompt`` is a structured MCP prompt (``{"name", "arguments"}``), sent as the form would.
+    """
+    body: dict[str, Any] = {"query": query, "conversation_id": conversation_id}
     if trainer_id is not None:
         body["trainer_id"] = trainer_id
+    if prompt is not None:
+        body["prompt"] = prompt
     for attempt in range(retries + 1):
         events: list[dict] = []
         t0 = time.time()
@@ -324,7 +336,9 @@ def play_turn(send: Callable[..., dict], client: Any, url: str, sessions: Sessio
     not the id it was sent with) and its ``session`` when it is not the main one.
     """
     conversation_id, trainer_id, query = sessions.turn(spec)
-    record = sessions.mask(send(client, url, conversation_id, query, trainer_id=trainer_id))
+    # Only a turn that brings a structured prompt passes one: older sends do not take it.
+    extra = {"prompt": spec["prompt"]} if "prompt" in spec else {}
+    record = sessions.mask(send(client, url, conversation_id, query, trainer_id=trainer_id, **extra))
     record["query"] = spec["q"]
     if session_of(spec) != DEFAULT_SESSION:
         record["session"] = session_of(spec)
