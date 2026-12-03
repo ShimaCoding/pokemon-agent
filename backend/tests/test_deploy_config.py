@@ -106,6 +106,8 @@ def test_rust_dependencies_are_locked():
     assert "cargo build --release --locked" in (ROOT / "agent-rs" / "Dockerfile").read_text()
     ci = CI.read_text()
     assert "cargo test --manifest-path agent-rs/Cargo.toml --locked" in ci
+    # The image is built on the production host: CI is the only place that tries it first.
+    assert "docker build --tag agent-rs:ci ./agent-rs" in ci
     assert "cargo clippy --manifest-path agent-rs/Cargo.toml --locked" in ci
 
 

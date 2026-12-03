@@ -76,6 +76,24 @@ jobs:
       - run: cargo clippy --manifest-path agent-rs/Cargo.toml --locked --all-targets -- -D warnings
       - run: cargo test --manifest-path agent-rs/Cargo.toml --locked
 
+  # The image the production host builds on deploy (agent-rs/Dockerfile). The job above compiles
+  # with the runner's tools; only this one proves the Dockerfile's own stages do.
+  rust-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag agent-rs:ci ./agent-rs
+      - name: The binary runs in the runtime image
+        # No server is started (it needs a provider key, and CI has none): the health check then
+        # exits 1. 126 or 127 would be a binary the runtime image cannot run.
+        run: |
+          status=0
+          docker run --rm agent-rs:ci agent-rs --healthcheck || status=$?
+          test "$status" -eq 1
+
   # backend/static is committed by hand ("build: regenerate static assets"). The image
   # rebuilds it, but a backend started without a build serves the committed copy.
   static-bundle:

@@ -43,11 +43,12 @@ docker-compose up --build                       # production-like
 
 ## CI
 
-`.github/workflows/ci.yml` (#86) runs on every pull request to `development` and `main` and on every push to them. Four jobs, no secrets:
+`.github/workflows/ci.yml` (#86) runs on every pull request to `development` and `main` and on every push to them. Five jobs, no secrets:
 
 - `backend`: `uv sync --frozen` + `uv run --frozen pytest`. `LITELLM_LOCAL_MODEL_COST_MAP=True` keeps `import litellm` from downloading its cost map; the suite needs no network and no `.env` (locally `load_dotenv()` reads yours, so a test that forgets to fake `GROQ_API_KEY` only fails in CI).
 - `frontend`: `npm ci --prefix frontend` + `npm run build --prefix frontend`.
 - `rust`: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` for `agent-rs/`, run from the repository root so the runner's rustup installs the toolchain `rust-toolchain.toml` names (no toolchain action).
+- `rust-image`: `docker build ./agent-rs`, then runs the binary in the runtime image (`--healthcheck` with no server must exit 1). The production host builds this image on deploy, and the `rust` job compiles with the runner's tools, so this is the only check of the Dockerfile's own stages.
 - `static-bundle`: the same build over an emptied `backend/static` (only the hand-written `admin.html` is kept, so a file removed from `frontend/public` is caught too), then fails when the result differs from what is committed. The build gives the same bytes on macOS and Linux, so a red job means the bundle was not regenerated.
 
 uv, Python and Node follow the Dockerfile, Rust follows `rust-toolchain.toml` (the same version as `agent-rs/Dockerfile`), and the actions are pinned by commit; `backend/tests/test_deploy_config.py` enforces all of it. The live-LLM evals never run in CI (tokens, and the Groq spend limit).
