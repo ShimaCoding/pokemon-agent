@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { sendChatMessage } from '../../hooks/useAgentStream'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useChat, useSettings } from '../../store/useStore'
-import type { SlashPrompt } from '../../types'
+import { useSettings } from '../../store/useStore'
 import { randomSuggestions } from './suggestions'
 import { useMessageInput } from './useMessageInput'
 import styles from './Welcome.module.css'
@@ -21,38 +20,6 @@ function sendWithTransition(query: string) {
   }
   // The new snapshot must already show the chat, so render synchronously.
   document.startViewTransition(() => flushSync(() => void sendChatMessage(query)))
-}
-
-/** The MCP prompts as cards, by group (Batalla, Aprender, then the rest): each opens its form. */
-function PromptCards() {
-  const prompts = useSettings((s) => s.prompts)
-  const openPromptForm = useChat((s) => s.openPromptForm)
-  const withForms = prompts.filter((p) => p.form)
-  if (!withForms.length) return null
-  const groups = [...new Set(withForms.map((p) => p.group))]
-  const byGroup = (g: string): SlashPrompt[] => withForms.filter((p) => p.group === g)
-
-  return (
-    <>
-      {groups.map((g) => (
-        <section key={g} className={styles.promptGroup} aria-label={`Prompts · ${g}`}>
-          <h2 className={styles.sectionLabel}>── PROMPTS · {g.toUpperCase()} ──</h2>
-          <div className={styles.cards}>
-            {byGroup(g).map((p) => (
-              <button key={p.name} type="button" className={styles.card} onClick={() => openPromptForm(p.name)}>
-                <span className={styles.cardTitle}>
-                  {p.icon && <span className={styles.cardIcon} aria-hidden="true">{p.icon}</span>}
-                  {p.title}
-                </span>
-                <span className={styles.cardDesc}>{p.desc}</span>
-                <span className={styles.cardName}>{p.name}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
-    </>
-  )
 }
 
 export default function Welcome() {
@@ -117,8 +84,11 @@ export default function Welcome() {
           </button>
         ))}
       </nav>
-      <PromptCards />
-      {!hasForms && <p className={styles.hint}>Escribe / en el cuadro para usar los prompts del servidor MCP.</p>}
+      <p className={styles.hint}>
+        {hasForms
+          ? 'Para un prompt guiado, abre PROMPT arriba o escribe / en el cuadro.'
+          : 'Escribe / en el cuadro para usar los prompts del servidor MCP.'}
+      </p>
     </section>
   )
 }
