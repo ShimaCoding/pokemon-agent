@@ -49,7 +49,7 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from backend import box, build_info, guards, mcp_gateway, telemetry, tool_cache, traces
+from backend import box, build_info, guards, mcp_gateway, prompt_forms, telemetry, tool_cache, traces
 from backend.database import get_queries, get_stats, init_db, log_query
 from backend.evals import checks
 from backend.feedback import registry as feedback_registry
@@ -257,9 +257,9 @@ async def health():
 @app.get("/api/prompts")
 @limiter.limit("10/minute")
 async def get_prompts(request: Request):
-    """Fetch the list of prompts from the MCP server."""
+    """The MCP server's prompts, each with the ``form`` the frontend draws (``prompt_forms``)."""
     try:
-        return await asyncio.to_thread(mcp_gateway.list_prompts)
+        return prompt_forms.with_forms(await asyncio.to_thread(mcp_gateway.list_prompts))
     except Exception as exc:
         logger.error("Error fetching prompts: %s", exc)
         return []
