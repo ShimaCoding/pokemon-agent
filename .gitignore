@@ -29,3 +29,5 @@ Thumbs.db
 
 # Persistent data (SQLite)
 data/
+# ...but the committed Pokémon index lives in backend/data/
+!backend/data/

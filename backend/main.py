@@ -9,6 +9,7 @@ Routes:
   POST /api/mcp/call-tool    — widget → MCP server tool calls (UI-bound tools only)
   POST /api/feedback         — 👍/👎 on a reply → feedback in Datadog LLM Observability / Phoenix
   GET  /api/prompts|tools|resources — MCP server capabilities
+  GET  /api/pokemon/index    — committed Pokémon index for the prompt forms (ETag, long cache)
   GET  /                     — serves the frontend (StaticFiles mount)
 
 Security:
@@ -41,7 +42,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -49,7 +50,7 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from backend import box, build_info, guards, mcp_gateway, prompt_forms, telemetry, tool_cache, traces
+from backend import box, build_info, guards, mcp_gateway, pokemon_index, prompt_forms, telemetry, tool_cache, traces
 from backend.database import get_queries, get_stats, init_db, log_query
 from backend.evals import checks
 from backend.feedback import registry as feedback_registry
@@ -296,6 +297,37 @@ async def get_resources(request: Request):
     except Exception as exc:
         logger.error("Error fetching resources: %s", exc)
         return []
+
+
+# ---------------------------------------------------------------------------
+# Prompt forms (#92) — reads that need no model: the Pokémon index
+# ---------------------------------------------------------------------------
+
+# The index only changes with a deploy, and the ETag follows its content.
+# No GZipMiddleware: it would buffer the SSE stream; Cloudflare compresses in prod.
+_INDEX_CACHE_CONTROL = "public, max-age=86400"
+
+
+def _etag_matches(if_none_match: str | None, etag: str) -> bool:
+    """True when an If-None-Match header names ``etag`` (weak or strong) or is ``*``."""
+    if not if_none_match:
+        return False
+    for tag in if_none_match.split(","):
+        tag = tag.strip()
+        if tag == "*" or tag.removeprefix("W/") == etag:
+            return True
+    return False
+
+
+@app.get("/api/pokemon/index")
+@limiter.limit("30/minute")
+async def get_pokemon_index(request: Request):
+    """Every species' default form plus its regional forms: ``{"pokemon": [{id, dex, slug, name, types}]}``."""
+    body, etag = pokemon_index.payload()
+    headers = {"ETag": etag, "Cache-Control": _INDEX_CACHE_CONTROL}
+    if _etag_matches(request.headers.get("If-None-Match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
 # ---------------------------------------------------------------------------
