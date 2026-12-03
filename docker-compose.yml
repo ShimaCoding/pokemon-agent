@@ -43,9 +43,13 @@ services:
 
     networks:
       - dokploy-network
+      # Private to this file: where the Rust engine listens (see agent-rs below).
+      - engines
 
     labels:
       - "traefik.enable=true"
+      # Two networks now: Traefik must keep routing through the one it shares with this service.
+      - "traefik.docker.network=dokploy-network"
       - "traefik.http.routers.mcpokedex.rule=Host(`mcpokedex.shimadev.xyz`) || Host(`mcpokedex.com`) || Host(`www.mcpokedex.com`)"
       - "traefik.http.routers.mcpokedex.entrypoints=websecure"
       - "traefik.http.routers.mcpokedex.tls.certresolver=letsencrypt"
@@ -63,9 +67,55 @@ services:
       - "traefik.http.routers.mcpokedex-http.middlewares=redirect-to-https@file"
       - "traefik.http.routers.mcpokedex-http.service=mcpokedex"
 
+  # The Rust engine (agent-rs/): Dexter on the Strands Rust SDK. Only pokemon-agent talks to it
+  # (backend/engines.py, AGENT_RS_URL=http://agent-rs:8787), so it has no Traefik labels and is
+  # not on dokploy-network, which other apps share. Behind a profile: it starts only with
+  # COMPOSE_PROFILES=rust, and a failed Rust build never blocks a deploy of the app.
+  agent-rs:
+    profiles: ["rust"]
+    build:
+      context: ./agent-rs
+      dockerfile: Dockerfile
+    # Only what it needs, never env_file: .env holds the app's API keys and the Phoenix keys.
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      AGENT_RS_TOKEN: ${AGENT_RS_TOKEN:-}
+      MCP_SERVER_URL: ${MCP_SERVER_URL:-}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-}
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "agent-rs", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+        reservations:
+          memory: 32M
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    volumes:
+      - agent_rs_data:/app/data
+
+    networks:
+      - engines
+
 networks:
   dokploy-network:
     external: true
+  engines:
 
 volumes:
   pokemon_data:
+  agent_rs_data:

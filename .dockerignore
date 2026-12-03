@@ -28,6 +28,10 @@ htmlcov/
 venv/
 env/
 
+# The Rust engine has its own image (agent-rs/Dockerfile, context ./agent-rs)
+agent-rs/
+rust-toolchain.toml
+
 # Frontend — node_modules are reinstalled inside the container
 frontend/node_modules/
 frontend/.vite/
