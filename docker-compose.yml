@@ -51,6 +51,13 @@ services:
       - "traefik.http.routers.mcpokedex.tls.certresolver=letsencrypt"
       - "traefik.http.routers.mcpokedex.service=mcpokedex"
       - "traefik.http.services.mcpokedex.loadbalancer.server.port=8000"
+      # Compression (#105): nothing else compresses in front of uvicorn. Traefik only
+      # excludes application/grpc by default, so the SSE stream is excluded by hand: its
+      # events are tiny (gzip makes each one bigger) and identity is the one encoding
+      # every client and proxy streams without depending on per-event compressor flushes.
+      - "traefik.http.middlewares.mcpokedex-compress.compress=true"
+      - "traefik.http.middlewares.mcpokedex-compress.compress.excludedcontenttypes=text/event-stream"
+      - "traefik.http.routers.mcpokedex.middlewares=mcpokedex-compress"
       - "traefik.http.routers.mcpokedex-http.rule=Host(`mcpokedex.com`) || Host(`www.mcpokedex.com`)"
       - "traefik.http.routers.mcpokedex-http.entrypoints=web"
       - "traefik.http.routers.mcpokedex-http.middlewares=redirect-to-https@file"

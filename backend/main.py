@@ -305,7 +305,7 @@ async def get_resources(request: Request):
 # ---------------------------------------------------------------------------
 
 # The index only changes with a deploy, and the ETag follows its content.
-# No GZipMiddleware: it would buffer the SSE stream; Cloudflare compresses in prod.
+# Compression is Traefik's (docker-compose.yml, #105), with the SSE stream excluded.
 _INDEX_CACHE_CONTROL = "public, max-age=86400"
 
 
