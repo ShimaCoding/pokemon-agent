@@ -20,12 +20,17 @@ export default function ChatView() {
   }
 
   const empty = messages.length === 0
+  // While the last message is an open prompt form, every edit changes the store: following
+  // the bottom would yank the page away from the field being filled. The form scrolls itself
+  // into view when it opens.
+  const last = messages[messages.length - 1]
+  const editingForm = last?.role === 'assistant' && last.parts.some((p) => p.kind === 'form' && p.status === 'open')
 
   // Any store change (text delta, widget, trace) may grow the page. The welcome
   // screen is read from the top, so it is never pinned to the bottom.
   useEffect(() => {
     const el = scrollRef.current
-    if (el && stickRef.current && !empty) el.scrollTop = el.scrollHeight
+    if (el && stickRef.current && !empty && !editingForm) el.scrollTop = el.scrollHeight
   })
 
   // A new user message always jumps to the bottom.

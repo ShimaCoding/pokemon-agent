@@ -65,3 +65,29 @@
   font-size: 9px;
   margin-left: 4px;
 }
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: var(--mcp-prompt);
+  color: #fff;
+  font-family: var(--font-read);
+  font-size: 11px;
+}
+
+.slashItemDesc { font-family: var(--font-read); font-size: 12px; }
+
+.args { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.arg, .argRequired {
+  padding: 0 5px;
+  border: 1px solid #555;
+  font-family: var(--font-read);
+  font-size: 10px;
+  color: #ccc;
+}
+.argRequired { border-color: var(--mcp-prompt); color: #f3c1d3; }
+.slashItem:hover .arg, .slashItem.selected .arg { color: var(--gbc-dark); border-color: var(--gbc-dark); }

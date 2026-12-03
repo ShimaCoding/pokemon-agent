@@ -1,7 +1,7 @@
 import { authHeaders } from '../lib/api'
 import { trainerId } from '../lib/trainer'
 import { useChat } from '../store/useStore'
-import type { DoneEvent, SseEvent } from '../types'
+import type { DoneEvent, SentPrompt, SseEvent } from '../types'
 
 const MAX_QUERY_LENGTH = 500
 
@@ -47,18 +47,26 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Sse
   }
 }
 
+interface SendOptions {
+  /** A prompt form's structured prompt: sent as `prompt`, the query stays the readable sentence. */
+  prompt?: SentPrompt
+  /** The form that sent it: marked "sent" once the message actually goes out. */
+  formId?: string
+}
+
 /**
  * Send a message in the current conversation and stream the reply into the
- * chat store. Also used by widgets (`app.sendMessage`).
+ * chat store. Also used by widgets (`app.sendMessage`) and prompt forms.
  */
-export async function sendChatMessage(rawQuery: string): Promise<void> {
+export async function sendChatMessage(rawQuery: string, { prompt, formId }: SendOptions = {}): Promise<void> {
   const query = rawQuery.trim()
   const chat = useChat.getState()
   if (!query || query.length > MAX_QUERY_LENGTH || running || chat.rateLimitSeconds > 0) return
 
   running = true
   chat.setInFlight(true)
-  chat.addUserMessage(query)
+  if (formId) chat.setFormStatus(formId, 'sent')
+  chat.addUserMessage(query, prompt)
   const id = chat.startAssistant()
   let done: DoneEvent | undefined
 
@@ -66,7 +74,12 @@ export async function sendChatMessage(rawQuery: string): Promise<void> {
     const res = await fetch('/api/agent/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ query, conversation_id: chat.conversationId, trainer_id: trainerId() }),
+      body: JSON.stringify({
+        query,
+        conversation_id: chat.conversationId,
+        trainer_id: trainerId(),
+        ...(prompt ? { prompt: { name: prompt.name, arguments: prompt.arguments } } : {}),
+      }),
     })
 
     if (res.status === 429) {
